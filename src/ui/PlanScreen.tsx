@@ -73,7 +73,7 @@ function DayEditor({ day, app, onSave, onCancel }: { day: PlanDay; app: AppState
   )
 }
 
-export function PlanScreen({ app, onTimerOnly }: { app: AppState; onTimerOnly(): void }) {
+export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; onTimerOnly(): void; onStartDay(dayId: string): void }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [prefsOpen, setPrefsOpen] = useState(false)
   const [confirmRegen, setConfirmRegen] = useState(false)
@@ -105,7 +105,7 @@ export function PlanScreen({ app, onTimerOnly }: { app: AppState; onTimerOnly():
       <div className="card">
         <h3>Your rotation</h3>
         <p className="hint" style={{ marginTop: 6 }}>
-          Workouts follow in order, whichever day you train. Swapping days never skips a focus.
+          Workouts follow in order, whichever day you train. Want a different one today? Tap Start this one; the rotation carries on from it.
         </p>
       </div>
       {plan.days.map((d, i) => {
@@ -138,7 +138,10 @@ export function PlanScreen({ app, onTimerOnly }: { app: AppState; onTimerOnly():
                     <button className="btn primary" onClick={() => void app.acceptSuggestion(sg)}>Make it harder</button>
                   </div>
                 )}
-                <div className="row"><button className="btn" onClick={() => setEditing(d.id)}>Edit</button></div>
+                <div className="row">
+                  {!isNext && <button className="btn primary" onClick={() => onStartDay(d.id)} disabled={!!app.timer}>Start this one</button>}
+                  <button className="btn" onClick={() => setEditing(d.id)}>Edit</button>
+                </div>
               </>
             )}
           </section>

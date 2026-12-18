@@ -52,7 +52,7 @@ export interface AppState {
   skipExercise(): Promise<void>
   setupGoal(weekdays: Weekday[], minutes: number): Promise<void>
   changeGoal(weekdays: Weekday[], minutes: number): Promise<void>
-  startWorkout(opts?: { timerOnly?: boolean }): Promise<void>
+  startWorkout(opts?: { timerOnly?: boolean; dayId?: string }): Promise<void>
   pauseTimer(): Promise<void>
   resumeTimer(): Promise<void>
   /** Ends the timer. `complete` saves a counted session; otherwise a partial. */
@@ -228,11 +228,12 @@ export function useApp(repoOverride?: Repository): AppState {
   )
 
   const startWorkout = useCallback(
-    async (opts?: { timerOnly?: boolean }) => {
+    async (opts?: { timerOnly?: boolean; dayId?: string }) => {
       const g = evaluation.goal
       if (!g || timer) return
       let t = startTimer(uuid(), g.minutesPerWorkout * 60, Date.now())
-      if (plan && nextDay && !opts?.timerOnly) t = { ...t, guided: buildRun(plan, nextDay) }
+      const day = (opts?.dayId && plan?.days.find((d) => d.id === opts.dayId)) || nextDay
+      if (plan && day && !opts?.timerOnly) t = { ...t, guided: buildRun(plan, day) }
       await repo.setActiveTimer(t)
       setTimer(t)
     },

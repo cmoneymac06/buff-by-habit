@@ -77,8 +77,8 @@ export default function App() {
 
   const timerOpen = showTimer || !!app.timer
   const level = levelInfo(ev.xp)
-  const start = async (timerOnly: boolean) => {
-    await app.startWorkout({ timerOnly })
+  const start = async (timerOnly: boolean, dayId?: string) => {
+    await app.startWorkout({ timerOnly, dayId })
     setShowTimer(true)
   }
 
@@ -99,7 +99,7 @@ export default function App() {
       <main>
         {tab === 'home' && <Home app={app} onStart={() => start(false)} onOpenPlan={() => setTab('workouts')} />}
         {tab === 'goals' && <Goals app={app} />}
-        {tab === 'workouts' && <PlanScreen app={app} onTimerOnly={() => start(true)} />}
+        {tab === 'workouts' && <PlanScreen app={app} onTimerOnly={() => start(true)} onStartDay={(id) => start(false, id)} />}
         {tab === 'me' && <Me app={app} />}
       </main>
       <nav>
