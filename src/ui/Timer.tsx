@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MAX_PAUSE_MS } from '../domain/config'
 import { FOCUS_LABEL, exerciseById, isWeighted } from '../domain/exercises'
-import { formatWeight, lastWeight, weightStep } from '../domain/weights'
+import { formatWeight, lastWeight, suggestWeight, weightStep } from '../domain/weights'
 import { currentIndex, progressOf } from '../domain/guided'
 import { elapsedSeconds, formatClock, isComplete, isPaused, pauseRemainingMs, remainingSeconds } from '../domain/timer'
 import type { GuidedItem } from '../domain/types'
@@ -31,6 +31,8 @@ function GuidedPanel({ app, timeFraction, paused }: { app: AppState; timeFractio
   const unit = app.preferences?.weightUnit ?? 'lb'
   const last = current && isWeighted(ex) ? lastWeight(current.exerciseId, app.sessions, app.details) : null
   const step = weightStep(unit)
+  const sw = current && isWeighted(ex) ? suggestWeight(current.exerciseId, app.sessions, app.details) : null
+  const offer = sw && sw.to.unit === unit && (current?.weight ?? 0) < sw.to.weight ? sw : null
 
   return (
     <div className="guided">
@@ -65,6 +67,11 @@ function GuidedPanel({ app, timeFraction, paused }: { app: AppState; timeFractio
                 <span className="muted">{unit}</span>
                 <button aria-label="More weight" disabled={paused} onClick={() => void app.setWeight((current.weight ?? last?.weight ?? 0) + step)}>+</button>
               </div>
+              {offer && (
+                <button className="btn" disabled={paused} onClick={() => void app.setWeight(offer.to.weight)}>
+                  Ready for more? Try {formatWeight(offer.to.weight, offer.to.unit)}
+                </button>
+              )}
               <small className="muted">{last ? `Last time: ${formatWeight(last.weight, last.unit)}` : 'First time: enter what you use'}</small>
             </div>
           )}

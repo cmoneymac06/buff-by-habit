@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildRun, completeCurrent, resultsOf, setWeight } from './guided'
-import { lastWeight } from './weights'
+import { lastWeight, suggestWeight } from './weights'
 import type { PlanDay, PlanVersion, Session, SessionDetail } from './types'
 
 const day: PlanDay = { id: 'd1', focus: 'pull', style: 'circuit', exercises: [{ exerciseId: 'db_row', sets: 3, reps: 10 }, { exerciseId: 'superman', sets: 3, reps: 10 }] }
@@ -37,5 +37,36 @@ describe('weights', () => {
     expect(res.weight).toBe(25)
     expect(res.weightUnit).toBe('kg')
     expect(resultsOf(run).find((r) => r.exerciseId === 'superman')).not.toHaveProperty('weight')
+  })
+})
+
+describe('weight suggestions', () => {
+  const sess = (n: number) => session(`s${n}`, `2026-01-0${n}T10:00:00Z`)
+  const det = (n: number, weight: number, over: { done?: boolean; tooLight?: boolean; unit?: 'lb' | 'kg' } = {}): SessionDetail => {
+    const d = detail(`s${n}`, weight, over.unit ?? 'lb')
+    d.exercises[0].status = over.done === false ? 'skipped' : 'done'
+    d.tooLight = over.tooLight ?? false
+    return d
+  }
+
+  it('suggests one step up after two full workouts at the same weight', () => {
+    const s = suggestWeight('db_row', [sess(1), sess(2)], [det(1, 20), det(2, 20)])
+    expect(s).toEqual({ exerciseId: 'db_row', from: { weight: 20, unit: 'lb' }, to: { weight: 25, unit: 'lb' }, reason: 'consistent' })
+    expect(suggestWeight('db_row', [sess(1), sess(2)], [det(1, 10, { unit: 'kg' }), det(2, 10, { unit: 'kg' })])!.to.weight).toBe(12.5)
+  })
+  it('does not suggest after one workout, a change of weight, or an unfinished exercise', () => {
+    expect(suggestWeight('db_row', [sess(1)], [det(1, 20)])).toBeNull()
+    expect(suggestWeight('db_row', [sess(1), sess(2)], [det(1, 15), det(2, 20)])).toBeNull()
+    expect(suggestWeight('db_row', [sess(1), sess(2)], [det(1, 20), det(2, 20, { done: false })])).toBeNull()
+    expect(suggestWeight('db_row', [sess(1), sess(2)], [det(1, 20, { done: false }), det(2, 20)])).toBeNull()
+  })
+  it('suggests right away when the plan finished early at that weight', () => {
+    expect(suggestWeight('db_row', [sess(1)], [det(1, 20, { tooLight: true })])!.reason).toBe('tooLight')
+    expect(suggestWeight('db_row', [sess(1)], [det(1, 20, { tooLight: true, done: false })])).toBeNull()
+  })
+  it('starts over after trying the heavier weight, and ignores partial sessions', () => {
+    expect(suggestWeight('db_row', [sess(1), sess(2), sess(3)], [det(1, 20), det(2, 20), det(3, 25)])).toBeNull()
+    const partial = { ...sess(3), completed: false }
+    expect(suggestWeight('db_row', [sess(1), sess(2), partial], [det(1, 20), det(2, 20), det(3, 25)])!.to.weight).toBe(25)
   })
 })
