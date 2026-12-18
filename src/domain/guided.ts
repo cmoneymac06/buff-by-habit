@@ -1,6 +1,6 @@
 import { estimateSeconds, PLAN_FILL, REST_SECONDS, TRANSITION_SECONDS } from './generator'
 import { exerciseById } from './exercises'
-import type { ExerciseResult, GuidedItem, GuidedRun, PlanDay, PlanVersion } from './types'
+import type { ExerciseResult, GuidedItem, GuidedRun, PlanDay, PlanVersion, WeightUnit } from './types'
 
 export const MAX_BONUS_ROUNDS = 5
 
@@ -49,11 +49,13 @@ function circuitItems(day: PlanDay): GuidedItem[] {
   return out
 }
 
-export function buildRun(plan: PlanVersion, day: PlanDay): GuidedRun {
-  const items =
+/** `startWeights` pre-fills weights (exercise id -> weight), e.g. from last time. */
+export function buildRun(plan: PlanVersion, day: PlanDay, startWeights: Record<string, number> = {}): GuidedRun {
+  const built =
     day.style === 'circuit'
       ? circuitItems(day)
       : day.exercises.map((_, i) => itemFor(day, i, 0)).filter((x): x is GuidedItem => !!x)
+  const items = built.map((x) => (startWeights[x.exerciseId] ? { ...x, weight: startWeights[x.exerciseId] } : x))
   return { planVersionId: plan.id, planDayId: day.id, focus: day.focus, items }
 }
 
@@ -66,6 +68,24 @@ export function bonusRoundsStarted(run: GuidedRun): number {
   return run.items.reduce((m, x) => Math.max(m, x.bonusRound), 0)
 }
 
+/** The weight most recently chosen for an exercise in this run. */
+function lastWeightIn(run: GuidedRun, exerciseId: string): number | undefined {
+  for (let i = run.items.length - 1; i >= 0; i--) {
+    const x = run.items[i]
+    if (x.exerciseId === exerciseId && x.weight !== undefined) return x.weight
+  }
+  return undefined
+}
+
+/** Sets the weight for the current exercise and the rounds still to come. */
+export function setWeight(run: GuidedRun, weight: number | undefined): GuidedRun {
+  const i = currentIndex(run)
+  if (i === -1) return run
+  const id = run.items[i].exerciseId
+  const items = run.items.map((x, idx) => (idx >= i && x.exerciseId === id && x.status === 'pending' ? { ...x, weight } : x))
+  return { ...run, items }
+}
+
 /** When the whole plan is handled early, start another lap as a bonus round. */
 function ensureBonus(run: GuidedRun): GuidedRun {
   if (currentIndex(run) !== -1) return run
@@ -76,6 +96,7 @@ function ensureBonus(run: GuidedRun): GuidedRun {
   const base = run.items.filter((x) => x.bonusRound === 0 && (!circuit || x.round === 1))
   const lap = base.map((x, i) => ({
     ...x,
+    weight: lastWeightIn(run, x.exerciseId),
     key: `${round}:${i}:${x.exerciseId}`,
     bonusRound: round,
     status: 'pending' as const,
@@ -139,7 +160,11 @@ export function progressOf(run: GuidedRun, timeFraction: number): RunProgress {
  * unfinished bonus items are dropped. In a circuit an exercise is `done` only
  * if all of its rounds were.
  */
-export function resultsOf(run: GuidedRun): ExerciseResult[] {
+export function resultsOf(run: GuidedRun, unit: WeightUnit = 'lb'): ExerciseResult[] {
+  const withWeight = (weights: (number | undefined)[]) => {
+    const w = Math.max(0, ...weights.filter((n): n is number => n !== undefined && n > 0))
+    return w > 0 ? { weight: w, weightUnit: unit } : {}
+  }
   const base = run.items.filter((x) => x.bonusRound === 0)
   const out: ExerciseResult[] = []
   const order: string[] = []
@@ -153,10 +178,10 @@ export function resultsOf(run: GuidedRun): ExerciseResult[] {
     const items = groups.get(k)!
     const first = items[0]
     const setsDone = first.round !== undefined ? items.filter((x) => x.status === 'done').length : first.status === 'done' ? first.sets : 0
-    out.push({ exerciseId: first.exerciseId, name: first.name, sets: first.sets, reps: first.reps, unit: first.unit, status: setsDone === first.sets ? 'done' : 'skipped', setsDone, bonusRound: 0 })
+    out.push({ exerciseId: first.exerciseId, name: first.name, sets: first.sets, reps: first.reps, unit: first.unit, status: setsDone === first.sets ? 'done' : 'skipped', setsDone, bonusRound: 0, ...withWeight(items.filter((x) => x.status === 'done').map((x) => x.weight)) })
   }
   for (const x of run.items.filter((y) => y.bonusRound > 0 && y.status === 'done')) {
-    out.push({ exerciseId: x.exerciseId, name: x.name, sets: x.sets, reps: x.reps, unit: x.unit, status: 'done', setsDone: x.sets, bonusRound: x.bonusRound })
+    out.push({ exerciseId: x.exerciseId, name: x.name, sets: x.sets, reps: x.reps, unit: x.unit, status: 'done', setsDone: x.sets, bonusRound: x.bonusRound, ...withWeight([x.weight]) })
   }
   return out
 }

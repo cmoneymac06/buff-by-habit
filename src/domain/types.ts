@@ -63,6 +63,7 @@ export type Limitation = 'knees' | 'wrists' | 'shoulders' | 'back'
 export type Level = 'beginner' | 'intermediate' | 'advanced'
 /** circuit: one set of each exercise per round. straight: all sets of one exercise, then the next. */
 export type WorkoutStyle = 'circuit' | 'straight'
+export type WeightUnit = 'lb' | 'kg'
 
 /** What the user has and can do. Versioned: the latest record wins. */
 export interface PlanPreferences extends RecordMeta {
@@ -73,6 +74,8 @@ export interface PlanPreferences extends RecordMeta {
   avoid: string[]
   /** Missing on older records: treated as circuit when building a plan. */
   style?: WorkoutStyle
+  /** Unit for weights entered during workouts. Missing = lb. */
+  weightUnit?: WeightUnit
 }
 
 export interface PlannedExercise {
@@ -125,6 +128,9 @@ export interface ExerciseResult {
   setsDone?: number
   /** 0 = part of the plan, 1+ = bonus round. */
   bonusRound: number
+  /** Weight used per dumbbell/implement, if the user entered one. */
+  weight?: number
+  weightUnit?: WeightUnit
 }
 
 /** Private workout detail, kept separate from the Session summary. */
@@ -152,6 +158,8 @@ export interface GuidedItem {
   /** Estimated time, used to weight the progress bar. */
   estSeconds: number
   bonusRound: number
+  /** Weight the user chose for this exercise, carried to its later rounds. */
+  weight?: number
   status: 'pending' | 'done' | 'skipped'
 }
 

@@ -9,7 +9,7 @@ export const PLAN_FILL = 0.8
 export const REST_SECONDS = 45
 export const TRANSITION_SECONDS = 15
 
-export type PrefsInput = Pick<PlanPreferences, 'equipment' | 'level' | 'limitations' | 'favorites' | 'avoid' | 'style'>
+export type PrefsInput = Pick<PlanPreferences, 'equipment' | 'level' | 'limitations' | 'favorites' | 'avoid' | 'style' | 'weightUnit'>
 
 const workSeconds = (ex: Exercise, reps: number) => (ex.unit === 'seconds' ? reps : reps * ex.secPerRep)
 

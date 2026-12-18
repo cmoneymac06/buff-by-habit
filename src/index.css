@@ -175,3 +175,7 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .opt-more { position: absolute; top: 8px; right: 8px; background: transparent; border: 0; color: var(--muted); font-size: 18px; padding: 6px 10px; cursor: pointer; }
 .opt .confirm { margin: 4px 8px 8px; }
 .more-toggle { display: block; margin: 20px 0 0; font-size: 15px; }
+.weight-row { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.mini-step.weight { gap: 8px; padding: 6px 10px; width: 100%; max-width: 280px; }
+.mini-step.weight input { flex: 1; min-width: 0; text-align: center; background: transparent; border: 0; color: var(--text); font: inherit; font-size: 20px; font-weight: 700; }
+.mini-step.weight button { width: 44px; height: 44px; font-size: 22px; }

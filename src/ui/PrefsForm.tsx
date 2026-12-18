@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { EQUIPMENT_LABEL, FOCUS_LABEL, LIBRARY, LIMITATION_LABEL } from '../domain/exercises'
 import { eligibleExercises, type PrefsInput } from '../domain/generator'
-import type { Equipment, Level, Limitation, WorkoutStyle } from '../domain/types'
+import type { Equipment, Level, Limitation, WeightUnit, WorkoutStyle } from '../domain/types'
 
 const LEVELS: { id: Level; label: string; hint: string }[] = [
   { id: 'beginner', label: 'Beginner', hint: 'New or returning' },
@@ -30,11 +30,12 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
   const [equipment, setEquipment] = useState<Equipment[]>(initial?.equipment ?? [])
   const [level, setLevel] = useState<Level>(initial?.level ?? 'intermediate')
   const [style, setStyle] = useState<WorkoutStyle>(initial?.style ?? 'circuit')
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(initial?.weightUnit ?? 'lb')
   const [limitations, setLimitations] = useState<Limitation[]>(initial?.limitations ?? [])
   const [favorites, setFavorites] = useState<string[]>(initial?.favorites ?? [])
   const [avoid, setAvoid] = useState<string[]>(initial?.avoid ?? [])
   // Extras stay tucked away unless the user has already changed them.
-  const hasExtras = (initial?.limitations.length ?? 0) + (initial?.favorites.length ?? 0) + (initial?.avoid.length ?? 0) > 0 || initial?.style === 'straight'
+  const hasExtras = (initial?.limitations.length ?? 0) + (initial?.favorites.length ?? 0) + (initial?.avoid.length ?? 0) > 0 || initial?.style === 'straight' || initial?.weightUnit === 'kg'
   const [more, setMore] = useState(hasExtras)
 
   // What could be picked as a favorite: doable with this equipment/level/limits.
@@ -50,6 +51,7 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
       equipment,
       level,
       style,
+      weightUnit,
       limitations,
       favorites: favorites.filter((id) => doable.some((x) => x.id === id) && !avoid.includes(id)),
       avoid: avoid.filter((id) => owned.some((x) => x.id === id)),
@@ -94,6 +96,12 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
             <small>{o.hint}</small>
           </button>
         ))}
+      </div>
+
+      <span className="label">Weight unit</span>
+      <div className="seg-toggle" role="group" aria-label="Weight unit">
+        <button type="button" className={weightUnit === 'lb' ? 'on' : ''} onClick={() => setWeightUnit('lb')}>lb</button>
+        <button type="button" className={weightUnit === 'kg' ? 'on' : ''} onClick={() => setWeightUnit('kg')}>kg</button>
       </div>
 
       <span className="label">Take it easy on</span>

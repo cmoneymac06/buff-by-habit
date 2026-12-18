@@ -76,6 +76,9 @@ export const LIBRARY: readonly Exercise[] = [
 ]
 
 const BY_ID = new Map(LIBRARY.map((x) => [x.id, x]))
+/** Exercises where a weight can be logged. */
+export const isWeighted = (ex: Pick<Exercise, 'equipment'> | undefined): boolean => !!ex && ex.equipment.includes('dumbbells')
+
 export const exerciseById = (id: string): Exercise | undefined => BY_ID.get(id)
 
 export const FOCUS_ORDER: readonly Focus[] = ['push', 'legs', 'pull', 'core']

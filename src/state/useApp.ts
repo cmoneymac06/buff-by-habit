@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dateKeyFromInstant, nextWeekStart } from '../domain/dates'
 import { buildBackup, type BackupFile } from '../domain/backup'
 import { generateDay, type PrefsInput } from '../domain/generator'
-import { buildRun, completeCurrent, resultsOf, skipCurrent, wasTooLight } from '../domain/guided'
+import { buildRun, completeCurrent, resultsOf, setWeight as setRunWeight, skipCurrent, wasTooLight } from '../domain/guided'
+import { exerciseById, isWeighted } from '../domain/exercises'
+import { lastWeight } from '../domain/weights'
 import { latestPlan, nextPlanDay } from '../domain/plan'
 import { applySuggestion, suggestProgression, type Suggestion } from '../domain/progression'
 import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
@@ -61,6 +63,8 @@ export interface AppState {
   acceptSuggestion(s: Suggestion): Promise<void>
   completeExercise(): Promise<void>
   skipExercise(): Promise<void>
+  /** Sets the weight for the current exercise and its remaining rounds. */
+  setWeight(weight: number | undefined): Promise<void>
   setupGoal(weekdays: Weekday[], minutes: number): Promise<void>
   changeGoal(weekdays: Weekday[], minutes: number): Promise<void>
   startWorkout(opts?: { timerOnly?: boolean; dayId?: string }): Promise<void>
@@ -322,11 +326,21 @@ export function useApp(repoOverride?: Repository): AppState {
       if (!g || timer) return
       let t = startTimer(uuid(), g.minutesPerWorkout * 60, Date.now())
       const day = (opts?.dayId && plan?.days.find((d) => d.id === opts.dayId)) || nextDay
-      if (plan && day && !opts?.timerOnly) t = { ...t, guided: buildRun(plan, day) }
+      if (plan && day && !opts?.timerOnly) {
+        // Start each weighted exercise at what the user lifted last time (same unit only).
+        const unit = preferences?.weightUnit ?? 'lb'
+        const startWeights: Record<string, number> = {}
+        for (const p of day.exercises) {
+          if (!isWeighted(exerciseById(p.exerciseId))) continue
+          const last = lastWeight(p.exerciseId, sessions, details)
+          if (last && last.unit === unit) startWeights[p.exerciseId] = last.weight
+        }
+        t = { ...t, guided: buildRun(plan, day, startWeights) }
+      }
       await repo.setActiveTimer(t)
       setTimer(t)
     },
-    [evaluation.goal, timer, repo, plan, nextDay],
+    [evaluation.goal, timer, repo, plan, nextDay, preferences, sessions, details],
   )
 
   const updateRun = useCallback(
@@ -341,6 +355,7 @@ export function useApp(repoOverride?: Repository): AppState {
   )
   const completeExercise = useCallback(() => updateRun(completeCurrent), [updateRun])
   const skipExercise = useCallback(() => updateRun(skipCurrent), [updateRun])
+  const setWeight = useCallback((w: number | undefined) => updateRun((run) => setRunWeight(run, w)), [updateRun])
 
   const pauseTimer = useCallback(async () => {
     if (!timer) return
@@ -390,7 +405,7 @@ export function useApp(repoOverride?: Repository): AppState {
               planVersionId: run.planVersionId,
               planDayId: run.planDayId,
               focus: run.focus,
-              exercises: resultsOf(run),
+              exercises: resultsOf(run, preferences?.weightUnit ?? 'lb'),
               tooLight: done && wasTooLight(run),
             }
             await repo.saveSessionDetail(detail)
@@ -405,7 +420,7 @@ export function useApp(repoOverride?: Repository): AppState {
         finishing.current = false
       }
     },
-    [timer, profile, repo, tz],
+    [timer, profile, repo, tz, preferences],
   )
 
   const exportBackup = useCallback(
@@ -442,7 +457,7 @@ export function useApp(repoOverride?: Repository): AppState {
     clearLastResult: () => setLastResult(null),
     exportBackup, importBackup,
     savedSplits, switchSplit, saveCurrentAsSplit, renameSavedSplit, deleteSavedSplit, buildDay,
-    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise,
+    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise, setWeight,
     setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,
   }
 }
