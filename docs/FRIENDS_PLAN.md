@@ -48,10 +48,24 @@ Never shared: exercises, reps, sets, plans, preferences, backups. The app alread
 - Anti-cheat: partner bonuses invite faking. A simple server check that a session's timing is plausible is enough for friends.
 - Account deletion and a way to leave a partnership must exist from day one.
 
+## Decisions, round 2
+- **Streaks vs levels:** a partner streak can simply end. Partnership levels/badges are kept, but **repeated broken streaks take levels away**, like lives on the individual tiers. Exact rule is tunable (proposal: lose one level after 3 breaks within 13 weeks).
+- **When one partner breaks:** their own individual streak and the partner streak are lost. The other partner's individual streak stays intact.
+- **XP bonus size:** undecided until the individual bonus is fully tuned. It will have a **cap**.
+- **Deleted accounts:** the partnership becomes a **headstone**: a marker showing both names, dates, the final streak and the highest level reached. It is inactive, earns nothing and can't be revived. The remaining person can keep it or delete it.
+
+## Breaks, injury and travel (needs its own design)
+Principle: reward long streaks with tools to protect them, and make real injury a supported state rather than a punishment. Keep it honest-system with caps, not verification.
+1. **Streak freeze (earned).** Awarded at milestones (e.g. each Month checkmark). Holds at most 2. Covers one missed workout in a week, so it cancels one miss/life. Used by the person, visible to the partner as "freeze used".
+2. **Recovery mode (injury).** An injury button in Me. It asks: what is hurt (shoulders / wrists / knees / back / other / sick), and how long (1-8 weeks). The plan is rebuilt around it using the existing "go easy on" joints, so workouts continue (still a full timer, still counts). Options: the unaffected half of the body, mobility/rehab-style moves, or a shorter timer. Streaks keep going. Checks in weekly: "still recovering?" and ends early or extends.
+3. **Pause (can't train at all).** For serious injury, illness or emergencies. Quota is waived, streaks are held (not grown, not broken). Capped (e.g. 2 weeks at a time, a few per year) so it can't be abused. If the cap runs out, the normal rules apply. A partner sees "recovering" and the partner streak is held too; the partner is not penalised.
+4. **Travel.** Already mostly covered: the no-equipment plan works anywhere. Add a quick "travelling" switch that swaps to bodyweight for N days, no quota change.
+5. Partner side: pause/recovery status is visible to the partner (they chose to be partners), and either partner can propose a shared pause.
+
 ## Open questions
-1. Partnership lives: levels never lost (proposed) or hearts like individual tiers?
-2. Partner streak in weeks only, or also show a day-level number?
-3. How big is the XP bonus, and does it cap?
-4. What happens when one partner pauses (injury, travel)? A shared "pause week" might be needed.
-5. Partnership names, badge art, and whether partners can set a shared goal.
-6. What happens to a partnership when one person deletes their account.
+1. Exact rule for losing partnership levels, and the XP bonus cap.
+2. Freeze and pause allowances (how many, how earned, how long).
+3. Recovery mode: how much of the workout library needs rehab-style moves, and who vets them (these should be safe, generic and not medical advice).
+4. Partner streak in weeks only, or also show a day-level number?
+5. Partnership names, badge art, shared goals.
+6. Headstone wording and look (tone: light, not morbid).
