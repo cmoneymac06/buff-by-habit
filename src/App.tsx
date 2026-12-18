@@ -92,8 +92,8 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <h1>Streak</h1>
-        <button className="chip-level" onClick={() => setTab('goals')} aria-label="Level and XP bonus">
-          Lv {level.level} · {ev.xpMultiplier.toFixed(1)}×
+        <button className="chip-level" onClick={() => setTab('goals')} aria-label="Level">
+          Lv {level.level}
         </button>
       </header>
       <main>

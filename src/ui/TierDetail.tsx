@@ -1,5 +1,5 @@
 import { formatShort } from '../domain/dates'
-import type { TierId } from '../domain/config'
+import { DEFAULT_TIERS, type TierId } from '../domain/config'
 import { livesLeft, projectedFinish, tierBlocks } from '../domain/tierView'
 import type { AppState } from '../state/useApp'
 import { TIER_COLOR } from './Flame'
@@ -63,6 +63,8 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
         ) : finish ? (
           <p className="note">On track to finish by <b>{formatShort(finish)}</b> if every remaining week hits your goal.</p>
         ) : null}
+
+        <p className="hint">While this round lasts, every workout earns +{DEFAULT_TIERS.find((x) => x.id === id)?.xpBonus.toFixed(1)}× XP. You're earning {ev.xpMultiplier.toFixed(1)}× in total right now.</p>
 
         {id !== 'week' && (
           <p className="hint">

@@ -116,7 +116,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
         key={prefsOpen ? 'edit' : 'new'}
         title={plan ? 'Plan preferences' : 'Build your workout plan'}
         intro="Tell me what you have and what you're comfortable with. I'll build a rotation of workouts sized to your goal."
-        submitLabel={plan ? 'Rebuild my plan' : 'Build my plan'}
+        submitLabel={plan ? 'Save and update plan' : 'Build my plan'}
         initial={prefs ?? undefined}
         onSubmit={async (p) => { await app.savePreferences(p); setPrefsOpen(false) }}
         onCancel={plan ? () => setPrefsOpen(false) : undefined}
@@ -140,8 +140,8 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
     <div className="stack">
       {app.planStale && (
         <div className="card note">
-          Your goal changed to match {app.goals.at(-1)?.minutesPerWorkout} min. Rebuild the plan to fit it?
-          <div className="row"><button className="btn primary" onClick={() => void app.regeneratePlan()}>Rebuild plan</button></div>
+          Your goal changed to match {app.goals.at(-1)?.minutesPerWorkout} min. Update the plan to fit it?
+          <div className="row"><button className="btn primary" onClick={() => void app.regeneratePlan()}>Update plan</button></div>
         </div>
       )}
       <button className="btn" onClick={onTimerOnly} disabled={!!app.timer}>Just run the timer (no exercises)</button>
@@ -205,14 +205,14 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
       <div className="card">
         <div className="row" style={{ marginTop: 0 }}>
           <button className="btn" onClick={() => setPrefsOpen(true)}>Preferences</button>
-          <button className="btn" onClick={() => setConfirmRegen(true)}>Rebuild</button>
+          <button className="btn" onClick={() => setConfirmRegen(true)}>Reset plan</button>
         </div>
         {confirmRegen && (
           <div className="confirm">
-            <p>Rebuilding replaces your days (and any edits) and restarts the rotation.</p>
+            <p>Resetting replaces your days with fresh ones and removes your edits.</p>
             <div className="row">
               <button className="btn ghost" onClick={() => setConfirmRegen(false)}>Cancel</button>
-              <button className="btn danger" onClick={async () => { await app.regeneratePlan(); setConfirmRegen(false) }}>Rebuild</button>
+              <button className="btn danger" onClick={async () => { await app.regeneratePlan(); setConfirmRegen(false) }}>Reset</button>
             </div>
           </div>
         )}

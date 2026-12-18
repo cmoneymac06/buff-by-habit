@@ -33,6 +33,9 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
   const [limitations, setLimitations] = useState<Limitation[]>(initial?.limitations ?? [])
   const [favorites, setFavorites] = useState<string[]>(initial?.favorites ?? [])
   const [avoid, setAvoid] = useState<string[]>(initial?.avoid ?? [])
+  // Extras stay tucked away unless the user has already changed them.
+  const hasExtras = (initial?.limitations.length ?? 0) + (initial?.favorites.length ?? 0) + (initial?.avoid.length ?? 0) > 0 || initial?.style === 'straight'
+  const [more, setMore] = useState(hasExtras)
 
   // What could be picked as a favorite: doable with this equipment/level/limits.
   const doable = useMemo(
@@ -77,6 +80,12 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
         ))}
       </div>
 
+      <button type="button" className="link more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+        {more ? '‹ Fewer options' : 'More options ›'}
+      </button>
+      {!more && <p className="hint" style={{ margin: '4px 0 0' }}>Workout style, joints to go easy on, favorite and excluded exercises.</p>}
+      {more && (
+        <>
       <span className="label">Workout style</span>
       <div className="levels two">
         {STYLES.map((o) => (
@@ -117,6 +126,8 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
           </button>
         ))}
       </div>
+        </>
+      )}
 
       <div className="row">
         {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}

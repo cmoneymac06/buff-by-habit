@@ -24,9 +24,8 @@ export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): v
 
   let status: string
   if (broken) status = 'Streak broken this week.'
-  else if (cw.stillNeeded === 0) status = 'Week complete. Extra workouts are bonus XP.'
-  else if (spare === 0) status = `Every day counts: ${cw.stillNeeded} left in ${cw.remainingDays} days.`
-  else status = todayDone ? `Done today. ${cw.stillNeeded} more this week.` : `${cw.stillNeeded} more this week · ${spare} spare day${spare === 1 ? '' : 's'}.`
+  else if (cw.stillNeeded === 0) status = 'Week complete.'
+  else status = `${cw.stillNeeded} more this week`
 
   return (
     <div className="stack home">
@@ -61,7 +60,6 @@ export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): v
             )
           })}
         </div>
-        <p className="hint legend">✓ done · ○ workout day · ☾ rest day</p>
       </section>
 
       <button className="btn primary big" onClick={onStart} disabled={!!app.timer}>

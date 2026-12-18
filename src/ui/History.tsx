@@ -1,11 +1,25 @@
 import { formatKey } from '../domain/dates'
+import { TIER_COLOR } from './Flame'
 import type { AppState } from '../state/useApp'
 
 export function History({ app }: { app: AppState }) {
   const rows = [...app.sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const weeks = [...app.evaluation.weeks].reverse()
+  const milestones = [...app.evaluation.milestones].reverse()
   return (
     <div className="stack">
+      <section className="card">
+        <h3>Milestones</h3>
+        {milestones.length === 0 && <p className="muted">Hit your weekly goal to earn your first one.</p>}
+        <ul className="list">
+          {milestones.map((m) => (
+            <li key={m.id}>
+              <span style={{ color: TIER_COLOR[m.tier] }}>{m.tier[0].toUpperCase() + m.tier.slice(1)} ✓ #{m.count}</span>
+              <span className="muted">week of {formatKey(m.weekStart)} · +{m.xp} XP</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="card">
         <h3>Weeks</h3>
         {weeks.length === 0 && <p className="muted">No weeks yet.</p>}
