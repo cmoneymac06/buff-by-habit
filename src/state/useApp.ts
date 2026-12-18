@@ -48,7 +48,7 @@ export interface AppState {
   /** Splits the user saved, newest version of each. */
   savedSplits: SavedSplit[]
   /** Replace the plan with a built-in split (`builtin`) or one of the user's saved splits. */
-  switchSplit(ref: { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string }): Promise<void>
+  switchSplit(ref: { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string } | { kind: 'custom' }): Promise<void>
   /** Save the current plan as a named split the user can pick later. */
   saveCurrentAsSplit(name: string): Promise<void>
   renameSavedSplit(splitId: string, name: string): Promise<void>
@@ -202,7 +202,12 @@ export function useApp(repoOverride?: Repository): AppState {
   }, [preferences, latestGoal, addPlan, rebuild])
 
   const switchSplit = useCallback(
-    async (ref: { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string }) => {
+    async (ref: { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string } | { kind: 'custom' }) => {
+      if (ref.kind === 'custom') {
+        // Keep the days as they are; just label the plan Custom so it's clear you're building your own.
+        if (plan) await addPlan(plan.days, 'edited', plan.basis, { splitId: 'custom', splitName: 'Custom' })
+        return
+      }
       if (!preferences || !latestGoal) return
       const basis = { minutes: latestGoal.minutesPerWorkout, daysPerWeek: latestGoal.plannedWeekdays.length }
       if (ref.kind === 'builtin') {
@@ -215,7 +220,7 @@ export function useApp(repoOverride?: Repository): AppState {
         await addPlan(daysFromSaved(saved, preferences, basis.minutes), 'generated', basis, { splitId: saved.splitId, splitName: saved.name })
       }
     },
-    [preferences, latestGoal, savedSplits, addPlan],
+    [preferences, latestGoal, savedSplits, plan, addPlan],
   )
 
   const addSplitRecord = useCallback(

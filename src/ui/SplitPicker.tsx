@@ -1,129 +1,104 @@
 import { useState } from 'react'
 import { FOCUS_LABEL } from '../domain/exercises'
-import { BUILT_IN_SPLITS, frequencyLine, pullWithoutBar, recommendedSplit } from '../domain/splits'
+import { BUILT_IN_SPLITS, recommendedSplit } from '../domain/splits'
 import type { DayFocus } from '../domain/types'
 import type { AppState } from '../state/useApp'
 
-type Ref = { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string }
+type Ref = Parameters<AppState['switchSplit']>[0]
 
 function Chips({ days }: { days: DayFocus[] }) {
-  return (
-    <p className="hint" style={{ margin: '4px 0' }}>
-      {days.map((f, i) => <span key={i} className="badge" style={{ marginRight: 4, background: '#ffffff1a', color: 'inherit' }}>{FOCUS_LABEL[f]}</span>)}
-    </p>
-  )
+  if (days.length > 1 && days.every((f) => f === days[0])) return <span className="chips"><span className="chip">{FOCUS_LABEL[days[0]]} × {days.length}</span></span>
+  return <span className="chips">{days.map((f, i) => <span key={i} className="chip">{FOCUS_LABEL[f]}</span>)}</span>
 }
 
 export function SplitPicker({ app, onClose }: { app: AppState; onClose(): void }) {
   const { plan, preferences, savedSplits } = app
-  const [confirm, setConfirm] = useState<string | null>(null)
-  const [renaming, setRenaming] = useState<string | null>(null)
+  const [pending, setPending] = useState<string | null>(null)
+  const [managing, setManaging] = useState<string | null>(null)
   const [renameText, setRenameText] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [saveName, setSaveName] = useState('')
-  const [saved, setSaved] = useState(false)
-  const basis = plan?.basis ?? { minutes: 20, daysPerWeek: 4 }
-  const days = basis.daysPerWeek
-  const equipment = preferences?.equipment ?? []
-  const recommended = recommendedSplit(days).id
+  const days = plan?.basis.daysPerWeek ?? 4
+  const suggested = recommendedSplit(days).id
+  const isCustom = plan?.splitId === 'custom'
+  const showBarNote = !(preferences?.equipment ?? []).includes('pullup_bar')
 
   const choose = async (ref: Ref) => {
     await app.switchSplit(ref)
     onClose()
   }
 
-  const renderConfirm = (key: string, ref: Ref) =>
-    confirm === key && (
-      <div className="confirm">
-        <p>This replaces your current plan{plan?.source === 'edited' ? ' and the changes you made to it' : ''}. Save it below first if you want to keep it.</p>
-        <div className="row">
-          <button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button>
-          <button className="btn danger" onClick={() => void choose(ref)}>Use it</button>
+  const option = (key: string, name: string, cycle: DayFocus[] | null, ref: Ref, current: boolean, tag?: string, extra?: React.ReactNode) => (
+    <div key={key} className={current ? 'opt current' : 'opt'}>
+      <button className="opt-main" disabled={current} onClick={() => setPending(pending === key ? null : key)}>
+        <span className="opt-name">{name}{tag && <small className="badge gold">{tag}</small>}{current && <small className="badge">Current</small>}</span>
+        {cycle && <Chips days={cycle} />}
+      </button>
+      {extra}
+      {pending === key && (
+        <div className="confirm">
+          <p>{ref.kind === 'custom' ? 'Keep your current days and edit them yourself?' : 'This replaces your current plan.'}</p>
+          <div className="row" style={{ marginTop: 0 }}>
+            <button className="btn ghost" onClick={() => setPending(null)}>Cancel</button>
+            <button className="btn primary" onClick={() => void choose(ref)}>{ref.kind === 'custom' ? 'Go custom' : 'Switch'}</button>
+          </div>
         </div>
-      </div>
-    )
+      )}
+    </div>
+  )
 
   return (
     <div className="stack">
-      <div className="card">
-        <div className="week-head">
-          <h3>Choose a split</h3>
-          <button className="link" onClick={onClose}>‹ Back</button>
-        </div>
-        <p className="hint" style={{ marginTop: 6 }}>Sized for {days} {days === 1 ? 'day' : 'days'} a week. Each muscle group is shown with how often it's trained.</p>
+      <div className="picker-head">
+        <button className="btn ghost" onClick={onClose}>‹ Back</button>
+        <h2>Choose a rotation</h2>
       </div>
 
-      {BUILT_IN_SPLITS.map((s) => {
-        const cycle = s.cycle(days)
-        const current = plan?.splitId === s.id
-        return (
-          <section key={s.id} className={current ? 'card next' : 'card'}>
-            <div className="week-head">
-              <h3>{s.name}</h3>
-              {current ? <span className="badge">Current</span> : s.id === recommended ? <span className="badge gold">Suggested</span> : <span className="muted">{s.suits}</span>}
-            </div>
-            <p className="hint" style={{ margin: '0 0 4px' }}>{s.blurb}</p>
-            <Chips days={cycle.length > 6 ? cycle.slice(0, 6) : cycle} />
-            <p className="hint" style={{ margin: 0 }}>{frequencyLine(cycle, days)} per week</p>
-            {pullWithoutBar(cycle, equipment) && (
-              <p className="hint" style={{ margin: '6px 0 0' }}>No pull-up bar: pull days use table rows and similar. A doorway bar unlocks pull-ups.</p>
-            )}
-            {!current && <div className="row"><button className="btn" onClick={() => setConfirm(s.id)}>Use this</button></div>}
-            {renderConfirm(s.id, { kind: 'builtin', id: s.id })}
-          </section>
-        )
-      })}
+      {BUILT_IN_SPLITS.map((s) =>
+        option(s.id, s.name, s.cycle(days), { kind: 'builtin', id: s.id }, plan?.splitId === s.id, s.id === suggested ? 'Suggested' : undefined),
+      )}
 
-      {savedSplits.length > 0 && <h3 style={{ margin: '8px 4px 0' }}>Yours</h3>}
       {savedSplits.map((s) => {
         const cycle = s.days.map((d) => d.focus)
-        const current = plan?.splitId === s.splitId
-        return (
-          <section key={s.splitId} className={current ? 'card next' : 'card'}>
-            <div className="week-head">
-              <h3>{s.name}</h3>
-              {current ? <span className="badge">Current</span> : <span className="muted">{s.days.length} days</span>}
-            </div>
-            <Chips days={cycle} />
-            <p className="hint" style={{ margin: 0 }}>{frequencyLine(cycle, days)} per week</p>
-            {pullWithoutBar(cycle, equipment) && (
-              <p className="hint" style={{ margin: '6px 0 0' }}>No pull-up bar: pull days use table rows and similar.</p>
-            )}
-            {renaming === s.splitId ? (
-              <div className="row">
-                <input aria-label="Split name" value={renameText} maxLength={40} onChange={(e) => setRenameText(e.target.value)} />
-                <button className="btn primary" disabled={!renameText.trim()} onClick={async () => { await app.renameSavedSplit(s.splitId, renameText); setRenaming(null) }}>Save</button>
-              </div>
-            ) : (
-              <div className="row">
-                {!current && <button className="btn" onClick={() => setConfirm(s.splitId)}>Use this</button>}
-                <button className="btn ghost" onClick={() => { setRenaming(s.splitId); setRenameText(s.name) }}>Rename</button>
-                <button className="btn ghost" onClick={() => setConfirm(`del:${s.splitId}`)}>Delete</button>
-              </div>
-            )}
-            {renderConfirm(s.splitId, { kind: 'saved', splitId: s.splitId })}
-            {confirm === `del:${s.splitId}` && (
+        const open = managing === s.splitId
+        const manage = (
+          <>
+            <button className="opt-more" aria-label={`Manage ${s.name}`} onClick={() => { setManaging(open ? null : s.splitId); setRenameText(s.name); setConfirmDelete(false) }}>•••</button>
+            {open && (
               <div className="confirm">
-                <p>Delete "{s.name}"? Your current plan isn't affected.</p>
-                <div className="row">
-                  <button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button>
-                  <button className="btn danger" onClick={async () => { await app.deleteSavedSplit(s.splitId); setConfirm(null) }}>Delete</button>
+                <div className="row" style={{ marginTop: 0 }}>
+                  <input aria-label="Split name" value={renameText} maxLength={40} onChange={(e) => setRenameText(e.target.value)} />
+                  <button className="btn primary" disabled={!renameText.trim()} onClick={async () => { await app.renameSavedSplit(s.splitId, renameText); setManaging(null) }}>Rename</button>
                 </div>
+                {confirmDelete ? (
+                  <div className="row"><button className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep</button><button className="btn danger" onClick={async () => { await app.deleteSavedSplit(s.splitId); setManaging(null) }}>Delete</button></div>
+                ) : (
+                  <div className="row"><button className="btn ghost" onClick={() => setConfirmDelete(true)}>Delete</button></div>
+                )}
               </div>
             )}
-          </section>
+          </>
         )
+        return option(s.splitId, s.name, cycle, { kind: 'saved', splitId: s.splitId }, plan?.splitId === s.splitId, undefined, manage)
       })}
 
+      {option('custom', 'Custom', null, { kind: 'custom' }, isCustom, undefined, <span className="opt-sub">Build your own: add, remove and reorder days</span>)}
+
+      {showBarNote && <p className="hint center">No pull-up bar set, so pull days use rows and similar moves.</p>}
+
       {plan && (
-        <div className="card">
-          <h3>Save your current plan</h3>
-          <p className="hint" style={{ marginTop: 6 }}>Keeps the days, order and exercises as they are now, so you can come back to it.</p>
-          <div className="row">
-            <input aria-label="Name for this split" placeholder="Name it, e.g. Pull-up focus" value={saveName} maxLength={40} onChange={(e) => { setSaveName(e.target.value); setSaved(false) }} />
-            <button className="btn primary" disabled={!saveName.trim()} onClick={async () => { await app.saveCurrentAsSplit(saveName); setSaveName(''); setSaved(true) }}>Save</button>
+        saving ? (
+          <div className="card">
+            <p className="hint" style={{ margin: '0 0 8px' }}>Save your current plan so you can switch back to it later.</p>
+            <div className="row" style={{ marginTop: 0 }}>
+              <input aria-label="Name for this split" placeholder="Name it" value={saveName} maxLength={40} autoFocus onChange={(e) => setSaveName(e.target.value)} />
+              <button className="btn primary" disabled={!saveName.trim()} onClick={async () => { await app.saveCurrentAsSplit(saveName); setSaveName(''); setSaving(false) }}>Save</button>
+            </div>
           </div>
-          {saved && <p className="hint">Saved. It's in the list above under "Yours".</p>}
-        </div>
+        ) : (
+          <button className="btn" onClick={() => setSaving(true)}>Save current plan as…</button>
+        )
       )}
     </div>
   )

@@ -3,7 +3,7 @@ import { exerciseById, FOCUS_LABEL, type Exercise } from '../domain/exercises'
 import { eligibleExercises, estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
 import type { DayFocus, PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
 import type { AppState } from '../state/useApp'
-import { coverageCheck, focusSources, frequencyLine } from '../domain/splits'
+import { coverageCheck, focusSources } from '../domain/splits'
 import { SplitPicker } from './SplitPicker'
 import { PrefsForm } from './PrefsForm'
 
@@ -145,15 +145,11 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
         </div>
       )}
       <button className="btn" onClick={onTimerOnly} disabled={!!app.timer}>Just run the timer (no exercises)</button>
-      <div className="card">
-        <div className="week-head">
-          <h3>{plan.splitName ? `${plan.splitName}${plan.source === 'edited' ? ' (edited)' : ''}` : 'Your rotation'}</h3>
-          <button className="link" onClick={() => setPickerOpen(true)}>Change split ›</button>
-        </div>
-        <p className="hint" style={{ marginTop: 6 }}>{frequencyLine(plan.days.map((d) => d.focus), plan.basis.daysPerWeek)} per week</p>
-        <p className="hint" style={{ marginTop: 6 }}>
-          Workouts follow in order, whichever day you train. Want a different one today? Tap Start this one; the rotation carries on from it.
-        </p>
+      <div className="card rotation">
+        <span className="eyebrow">Your rotation</span>
+        <h2>{plan.splitName ?? 'Custom'}</h2>
+        <p className="chips">{plan.days.map((d, i) => <span key={i} className="chip">{FOCUS_LABEL[d.focus]}</span>)}</p>
+        <button className="btn" onClick={() => setPickerOpen(true)}>Change rotation</button>
       </div>
       {notes.length > 0 && (
         <div className="card note">
