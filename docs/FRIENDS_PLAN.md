@@ -54,18 +54,42 @@ Never shared: exercises, reps, sets, plans, preferences, backups. The app alread
 - **XP bonus size:** undecided until the individual bonus is fully tuned. It will have a **cap**.
 - **Deleted accounts:** the partnership becomes a **headstone**: a marker showing both names, dates, the final streak and the highest level reached. It is inactive, earns nothing and can't be revived. The remaining person can keep it or delete it.
 
-## Breaks, injury and travel (needs its own design)
-Principle: reward long streaks with tools to protect them, and make real injury a supported state rather than a punishment. Keep it honest-system with caps, not verification.
-1. **Streak freeze (earned).** Awarded at milestones (e.g. each Month checkmark). Holds at most 2. Covers one missed workout in a week, so it cancels one miss/life. Used by the person, visible to the partner as "freeze used".
-2. **Recovery mode (injury).** An injury button in Me. It asks: what is hurt (shoulders / wrists / knees / back / other / sick), and how long (1-8 weeks). The plan is rebuilt around it using the existing "go easy on" joints, so workouts continue (still a full timer, still counts). Options: the unaffected half of the body, mobility/rehab-style moves, or a shorter timer. Streaks keep going. Checks in weekly: "still recovering?" and ends early or extends.
-3. **Pause (can't train at all).** For serious injury, illness or emergencies. Quota is waived, streaks are held (not grown, not broken). Capped (e.g. 2 weeks at a time, a few per year) so it can't be abused. If the cap runs out, the normal rules apply. A partner sees "recovering" and the partner streak is held too; the partner is not penalised.
-4. **Travel.** Already mostly covered: the no-equipment plan works anywhere. Add a quick "travelling" switch that swaps to bodyweight for N days, no quota change.
-5. Partner side: pause/recovery status is visible to the partner (they chose to be partners), and either partner can propose a shared pause.
+## Breaks, injury and travel (decided)
+Principle: reward long streaks with tools to protect them, and make real injury a supported state rather than a punishment. Honest-system with caps, not verification.
+
+### Streak freeze (decided)
+- **Earn one per Month checkmark.** Hold at most **2** at a time; extra ones are not stored.
+- A freeze covers one missed workout in a week (cancels one miss/life).
+- Visible to the partner as "freeze used".
+
+### Injury / recovery mode (decided; build carefully)
+**The app does not diagnose, treat or approve anything.** It only helps someone who has already decided what they can do.
+1. **Warning first, every time.** Before anything else, a plain full-screen warning: if the injury is serious, or you're unsure, stop and see a doctor or qualified professional, and only do movements they approve. Do not train through pain. The user must confirm they've read it.
+2. **Non-serious only.** The flow asks whether this is minor (a strain, soreness, tiredness) or serious (anything a professional has treated, severe pain, numbness, a suspected break or tear, or surgery). If serious, the app **does not suggest or build workouts**. It offers Pause instead (below) and tells them to follow professional advice.
+3. **The user builds the plan.** The app asks what they are able to do, and the user picks from a short menu rather than the app assigning moves:
+   - Stretching / mobility
+   - Walking
+   - Gentle bodyweight work for the unaffected area
+   - Breathing / relaxation
+   - (the user's own choice: time and which of these)
+   Moves are generic and gentle, and every screen repeats "stop if it hurts".
+4. **Counts like a normal workout** if the full timer is finished, so streaks continue. Duration is the user's choice, set between a short minimum and the normal goal.
+5. **Weekly check-in:** "Still recovering? Any worse?" Worse or unsure sends them back to the warning and the Pause option.
+6. Length: 1 to 8 weeks, then the check-in decides whether to end or extend.
+
+### Pause (can't train at all)
+For serious injury, illness or emergencies. Weekly quota is waived, streaks are held (not grown, not broken). Capped (e.g. 2 weeks at a time, a few times a year) so it can't be abused; past the cap the normal rules apply. The partner sees "recovering" and the partner streak is held with no penalty to them.
+
+### Travel
+The no-equipment plan already works anywhere. Add a quick "travelling" switch that swaps to bodyweight for N days with no change to the quota.
+
+### Partners
+Pause/recovery status is visible to the partner. Either partner may propose a shared pause.
 
 ## Open questions
 1. Exact rule for losing partnership levels, and the XP bonus cap.
-2. Freeze and pause allowances (how many, how earned, how long).
-3. Recovery mode: how much of the workout library needs rehab-style moves, and who vets them (these should be safe, generic and not medical advice).
+2. Pause allowances (how long, how often per year). Freeze is settled: one per Month checkmark, hold 2.
+3. Wording of the warnings, reviewed by someone qualified before release; the stretching/walking menu should be vetted as safe and generic.
 4. Partner streak in weeks only, or also show a day-level number?
 5. Partnership names, badge art, shared goals.
 6. Headstone wording and look (tone: light, not morbid).
