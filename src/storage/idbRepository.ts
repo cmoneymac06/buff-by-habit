@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { ActiveTimer, GoalVersion, PlanPreferences, PlanVersion, Profile, Session, SessionDetail } from '../domain/types'
+import type { ActiveTimer, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
 import type { Repository } from './repository'
 
 interface StreakDB extends DBSchema {
@@ -9,11 +9,12 @@ interface StreakDB extends DBSchema {
   sessionDetails: { key: string; value: SessionDetail; indexes: { byUser: string } }
   preferences: { key: string; value: PlanPreferences; indexes: { byUser: string } }
   plans: { key: string; value: PlanVersion; indexes: { byUser: string } }
+  savedSplits: { key: string; value: SavedSplit; indexes: { byUser: string } }
   activeTimer: { key: string; value: ActiveTimer & { key: 'active' } }
 }
 
 export const DB_NAME = 'streak-app'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 
 export function openStreakDb(name = DB_NAME): Promise<IDBPDatabase<StreakDB>> {
   return openDB<StreakDB>(name, DB_VERSION, {
@@ -29,6 +30,9 @@ export function openStreakDb(name = DB_NAME): Promise<IDBPDatabase<StreakDB>> {
         tx.objectStore('sessionDetails').createIndex('byUser', 'userId')
         db.createObjectStore('preferences', { keyPath: 'id' }).createIndex('byUser', 'userId')
         db.createObjectStore('plans', { keyPath: 'id' }).createIndex('byUser', 'userId')
+      }
+      if (oldVersion < 3) {
+        db.createObjectStore('savedSplits', { keyPath: 'id' }).createIndex('byUser', 'userId')
       }
     },
   })
@@ -85,6 +89,13 @@ export class IdbRepository implements Repository {
   }
   async addPlan(p: PlanVersion) {
     await (await this.db).add('plans', p).catch(ignoreConstraint)
+  }
+
+  async listSavedSplits(userId: string) {
+    return (await this.db).getAllFromIndex('savedSplits', 'byUser', userId)
+  }
+  async addSavedSplit(s: SavedSplit) {
+    await (await this.db).add('savedSplits', s).catch(ignoreConstraint)
   }
 
   async getActiveTimer() {

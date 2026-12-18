@@ -57,7 +57,7 @@ export interface Session extends RecordMeta {
 
 export type Focus = 'push' | 'legs' | 'pull' | 'core'
 /** `mixed` = one of each focus; `full` = full-body variant. */
-export type DayFocus = Focus | 'mixed' | 'full'
+export type DayFocus = Focus | 'mixed' | 'full' | 'upper' | 'lower'
 export type Equipment = 'pullup_bar' | 'dumbbells' | 'bands'
 export type Limitation = 'knees' | 'wrists' | 'shoulders' | 'back'
 export type Level = 'beginner' | 'intermediate' | 'advanced'
@@ -96,6 +96,21 @@ export interface PlanVersion extends RecordMeta {
   days: PlanDay[]
   basis: { minutes: number; daysPerWeek: number }
   source: 'generated' | 'edited' | 'progressed'
+  /** Which split this plan came from (a built-in id or a saved split's splitId). Missing on older plans. */
+  splitId?: string
+  splitName?: string
+}
+
+/**
+ * A split the user saved and named. Versioned like everything else: `splitId`
+ * is the stable identity, the latest record per splitId wins, and a record
+ * with `deleted` set removes it from the list.
+ */
+export interface SavedSplit extends RecordMeta {
+  splitId: string
+  name: string
+  days: Array<{ focus: DayFocus; style?: WorkoutStyle; exercises: PlannedExercise[] }>
+  deleted?: boolean
 }
 
 export interface ExerciseResult {

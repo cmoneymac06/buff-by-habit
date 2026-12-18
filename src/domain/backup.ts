@@ -1,4 +1,4 @@
-import type { GoalVersion, PlanPreferences, PlanVersion, Profile, Session, SessionDetail } from './types'
+import type { GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from './types'
 
 export interface BackupFile {
   app: 'streak'
@@ -10,6 +10,8 @@ export interface BackupFile {
   sessionDetails: SessionDetail[]
   preferences: PlanPreferences[]
   plans: PlanVersion[]
+  /** Missing in backups made before saved splits existed. */
+  savedSplits?: SavedSplit[]
 }
 
 export function buildBackup(data: Omit<BackupFile, 'app' | 'version' | 'exportedAt'>, now = new Date()): BackupFile {
@@ -29,11 +31,12 @@ export function parseBackup(text: string): BackupFile {
   if (b.version !== 1) throw new Error('This backup was made by a newer version of the app.')
   const lists = ['goals', 'sessions', 'sessionDetails', 'preferences', 'plans'] as const
   for (const k of lists) if (!Array.isArray(b[k])) throw new Error('The backup file is damaged.')
+  if (b.savedSplits !== undefined && !Array.isArray(b.savedSplits)) throw new Error('The backup file is damaged.')
   const profile = b.profile
   if (!profile || typeof profile.userId !== 'string' || typeof profile.deviceId !== 'string') throw new Error('The backup file is damaged.')
   // Everything must belong to the backup's user, so records can't be mixed in.
   const owned = (xs: { userId?: string }[]) => xs.every((x) => x && x.userId === profile.userId)
-  if (!owned(b.goals!) || !owned(b.sessions!) || !owned(b.sessionDetails!) || !owned(b.preferences!) || !owned(b.plans!)) {
+  if (!owned(b.goals!) || !owned(b.sessions!) || !owned(b.sessionDetails!) || !owned(b.preferences!) || !owned(b.plans!) || !owned(b.savedSplits ?? [])) {
     throw new Error('The backup file is damaged.')
   }
   return b as BackupFile

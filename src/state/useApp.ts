@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dateKeyFromInstant, nextWeekStart } from '../domain/dates'
 import { buildBackup, type BackupFile } from '../domain/backup'
-import { generatePlanDays, type PrefsInput } from '../domain/generator'
+import { generateDay, type PrefsInput } from '../domain/generator'
 import { buildRun, completeCurrent, resultsOf, skipCurrent, wasTooLight } from '../domain/guided'
 import { latestPlan, nextPlanDay } from '../domain/plan'
 import { applySuggestion, suggestProgression, type Suggestion } from '../domain/progression'
+import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
-import type { ActiveTimer, GoalVersion, PlanDay, PlanPreferences, PlanVersion, Profile, Session, SessionDetail, Weekday } from '../domain/types'
+import type { ActiveTimer, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
 
@@ -44,6 +45,16 @@ export interface AppState {
   exportBackup(): BackupFile | null
   /** Replaces this device's data with a backup. */
   importBackup(b: BackupFile): Promise<void>
+  /** Splits the user saved, newest version of each. */
+  savedSplits: SavedSplit[]
+  /** Replace the plan with a built-in split (`builtin`) or one of the user's saved splits. */
+  switchSplit(ref: { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string }): Promise<void>
+  /** Save the current plan as a named split the user can pick later. */
+  saveCurrentAsSplit(name: string): Promise<void>
+  renameSavedSplit(splitId: string, name: string): Promise<void>
+  deleteSavedSplit(splitId: string): Promise<void>
+  /** A fresh day for a focus, from the user's preferences and goal. */
+  buildDay(focus: DayFocus): PlanDay | null
   savePreferences(input: PrefsInput): Promise<void>
   regeneratePlan(): Promise<void>
   savePlanDays(days: PlanDay[]): Promise<void>
@@ -70,6 +81,7 @@ export function useApp(repoOverride?: Repository): AppState {
   const [timer, setTimer] = useState<ActiveTimer | null>(null)
   const [prefsList, setPrefsList] = useState<PlanPreferences[]>([])
   const [plans, setPlans] = useState<PlanVersion[]>([])
+  const [splitRecords, setSplitRecords] = useState<SavedSplit[]>([])
   const [details, setDetails] = useState<SessionDetail[]>([])
   const [lastResult, setLastResult] = useState<AppState['lastResult']>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -84,6 +96,7 @@ export function useApp(repoOverride?: Repository): AppState {
       setSessions(await repo.listSessions(p.userId))
       setPrefsList(await repo.listPreferences(p.userId))
       setPlans(await repo.listPlans(p.userId))
+      setSplitRecords(await repo.listSavedSplits(p.userId))
       setDetails(await repo.listSessionDetails(p.userId))
     }
     setTimer(await repo.getActiveTimer())
@@ -146,13 +159,26 @@ export function useApp(repoOverride?: Repository): AppState {
   )
 
   const addPlan = useCallback(
-    async (days: PlanDay[], source: PlanVersion['source'], basis: PlanVersion['basis']) => {
+    async (days: PlanDay[], source: PlanVersion['source'], basis: PlanVersion['basis'], from?: Pick<PlanVersion, 'splitId' | 'splitName'>) => {
       if (!profile) return
-      const v: PlanVersion = { ...meta(profile), days, basis, source }
+      const v: PlanVersion = { ...meta(profile), days, basis, source, ...(from?.splitId ? { splitId: from.splitId, splitName: from.splitName } : {}) }
       await repo.addPlan(v)
       setPlans((prev) => [...prev, v])
     },
     [profile, repo, meta],
+  )
+
+  const savedSplits = useMemo(() => currentSavedSplits(splitRecords), [splitRecords])
+
+  /** Days and labels for the split a rebuild should use: the plan's own split, else the recommended one. */
+  const rebuild = useCallback(
+    (prefs: PrefsInput, basis: PlanVersion['basis']) => {
+      const saved = savedSplits.find((s) => s.splitId === plan?.splitId)
+      if (saved) return { days: daysFromSaved(saved, prefs, basis.minutes), from: { splitId: saved.splitId, splitName: saved.name } }
+      const split = builtInById(plan?.splitId) ?? recommendedSplit(basis.daysPerWeek)
+      return { days: daysFromBuiltIn(split, prefs, basis.minutes, basis.daysPerWeek), from: { splitId: split.id, splitName: split.name } }
+    },
+    [plan, savedSplits],
   )
 
   const savePreferences = useCallback(
@@ -162,21 +188,79 @@ export function useApp(repoOverride?: Repository): AppState {
       await repo.addPreferences(prefs)
       setPrefsList((prev) => [...prev, prefs])
       const basis = { minutes: latestGoal.minutesPerWorkout, daysPerWeek: latestGoal.plannedWeekdays.length }
-      await addPlan(generatePlanDays({ prefs: input, minutes: basis.minutes, daysPerWeek: basis.daysPerWeek }), 'generated', basis)
+      const r = rebuild(input, basis)
+      await addPlan(r.days, 'generated', basis, r.from)
     },
-    [profile, latestGoal, repo, meta, addPlan],
+    [profile, latestGoal, repo, meta, addPlan, rebuild],
   )
 
   const regeneratePlan = useCallback(async () => {
     if (!preferences || !latestGoal) return
     const basis = { minutes: latestGoal.minutesPerWorkout, daysPerWeek: latestGoal.plannedWeekdays.length }
-    await addPlan(generatePlanDays({ prefs: preferences, minutes: basis.minutes, daysPerWeek: basis.daysPerWeek }), 'generated', basis)
-  }, [preferences, latestGoal, addPlan])
+    const r = rebuild(preferences, basis)
+    await addPlan(r.days, 'generated', basis, r.from)
+  }, [preferences, latestGoal, addPlan, rebuild])
+
+  const switchSplit = useCallback(
+    async (ref: { kind: 'builtin'; id: string } | { kind: 'saved'; splitId: string }) => {
+      if (!preferences || !latestGoal) return
+      const basis = { minutes: latestGoal.minutesPerWorkout, daysPerWeek: latestGoal.plannedWeekdays.length }
+      if (ref.kind === 'builtin') {
+        const split = BUILT_IN_SPLITS.find((x) => x.id === ref.id)
+        if (!split) return
+        await addPlan(daysFromBuiltIn(split, preferences, basis.minutes, basis.daysPerWeek), 'generated', basis, { splitId: split.id, splitName: split.name })
+      } else {
+        const saved = savedSplits.find((x) => x.splitId === ref.splitId)
+        if (!saved) return
+        await addPlan(daysFromSaved(saved, preferences, basis.minutes), 'generated', basis, { splitId: saved.splitId, splitName: saved.name })
+      }
+    },
+    [preferences, latestGoal, savedSplits, addPlan],
+  )
+
+  const addSplitRecord = useCallback(
+    async (rec: SavedSplit) => {
+      await repo.addSavedSplit(rec)
+      setSplitRecords((prev) => [...prev, rec])
+    },
+    [repo],
+  )
+
+  const saveCurrentAsSplit = useCallback(
+    async (name: string) => {
+      if (!profile || !plan) return
+      await addSplitRecord(savedSplitFromPlan(meta(profile), name, plan))
+    },
+    [profile, plan, meta, addSplitRecord],
+  )
+
+  const renameSavedSplit = useCallback(
+    async (splitId: string, name: string) => {
+      const cur = savedSplits.find((x) => x.splitId === splitId)
+      if (!profile || !cur || !name.trim()) return
+      await addSplitRecord({ ...cur, ...meta(profile), name: name.trim() })
+    },
+    [profile, savedSplits, meta, addSplitRecord],
+  )
+
+  const deleteSavedSplit = useCallback(
+    async (splitId: string) => {
+      const cur = savedSplits.find((x) => x.splitId === splitId)
+      if (!profile || !cur) return
+      await addSplitRecord({ ...cur, ...meta(profile), deleted: true })
+    },
+    [profile, savedSplits, meta, addSplitRecord],
+  )
+
+  const buildDay = useCallback(
+    (focus: DayFocus) => (preferences && plan ? generateDay(focus, preferences, plan.basis.minutes) : null),
+    [preferences, plan],
+  )
 
   const savePlanDays = useCallback(
     async (days: PlanDay[]) => {
       if (!plan) return
-      await addPlan(days, 'edited', plan.basis)
+      await addPlan(days, 'edited', plan.basis, plan)
     },
     [plan, addPlan],
   )
@@ -184,7 +268,7 @@ export function useApp(repoOverride?: Repository): AppState {
   const acceptSuggestion = useCallback(
     async (sg: Suggestion) => {
       if (!plan) return
-      await addPlan(plan.days.map((d) => (d.id === sg.planDayId ? applySuggestion(d, sg) : d)), 'progressed', plan.basis)
+      await addPlan(plan.days.map((d) => (d.id === sg.planDayId ? applySuggestion(d, sg) : d)), 'progressed', plan.basis, plan)
     },
     [plan, addPlan],
   )
@@ -322,9 +406,9 @@ export function useApp(repoOverride?: Repository): AppState {
   const exportBackup = useCallback(
     () =>
       profile
-        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans })
+        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans, savedSplits: splitRecords })
         : null,
-    [profile, goals, sessions, details, prefsList, plans],
+    [profile, goals, sessions, details, prefsList, plans, splitRecords],
   )
 
   const importBackup = useCallback(
@@ -336,6 +420,7 @@ export function useApp(repoOverride?: Repository): AppState {
       for (const d of b.sessionDetails) await repo.saveSessionDetail(d)
       for (const p of b.preferences) await repo.addPreferences(p)
       for (const p of b.plans) await repo.addPlan(p)
+      for (const x of b.savedSplits ?? []) await repo.addSavedSplit(x)
       await load()
     },
     [repo, load],
@@ -351,6 +436,7 @@ export function useApp(repoOverride?: Repository): AppState {
     preferences, plan, details, nextDay, suggestions, planStale, lastResult,
     clearLastResult: () => setLastResult(null),
     exportBackup, importBackup,
+    savedSplits, switchSplit, saveCurrentAsSplit, renameSavedSplit, deleteSavedSplit, buildDay,
     savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise,
     setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,
   }

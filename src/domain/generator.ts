@@ -92,10 +92,25 @@ export interface GenerateInput {
   prefs: PrefsInput
   minutes: number
   daysPerWeek: number
+  /** The focus of each day in the rotation. Defaults to the recommended rotation for daysPerWeek. */
+  focuses?: DayFocus[]
   newId?: () => string
 }
 
-export function generatePlanDays({ prefs, minutes, daysPerWeek, newId = () => crypto.randomUUID() }: GenerateInput): PlanDay[] {
+/** Which basic focuses a day draws from, in the order exercises are picked. */
+const DAY_SOURCES: Partial<Record<DayFocus, Focus[]>> = {
+  upper: ['push', 'pull'],
+  lower: ['legs', 'core'],
+}
+
+/** Builds one day. `variant` rotates the choice so repeated full-body days differ. */
+export function generateDay(
+  focus: DayFocus,
+  prefs: PrefsInput,
+  minutes: number,
+  variant = 0,
+  newId: () => string = () => crypto.randomUUID(),
+): PlanDay {
   const pool = eligibleExercises(prefs)
   const ranked = Object.fromEntries(FOCUS_ORDER.map((f) => [f, rank(pool.filter((x) => x.focus === f), prefs)])) as Record<Focus, Exercise[]>
   const n = exerciseCount(minutes)
@@ -109,21 +124,34 @@ export function generatePlanDays({ prefs, minutes, daysPerWeek, newId = () => cr
     }
     return out
   }
-
-  const rotation = rotationFor(daysPerWeek)
-  let fullIndex = 0
-  return rotation.map((focus): PlanDay => {
-    let picked: Exercise[]
-    let finalFocus = focus
-    if (focus === 'mixed') picked = onePerFocus(0, 4, 1)
-    else if (focus === 'full') picked = onePerFocus(fullIndex++, n, 0)
-    else picked = ranked[focus].slice(0, n)
-
-    if (picked.length === 0) {
-      // Nothing eligible for this focus: fall back to a mixed day.
-      picked = onePerFocus(0, 4, 0)
-      finalFocus = 'mixed'
+  // Round-robin over the sources (push, pull, push...), never repeating an exercise.
+  const alternate = (sources: Focus[], count: number): Exercise[] => {
+    const next = sources.map(() => 0)
+    const out: Exercise[] = []
+    for (let guard = 0; out.length < count && guard < count * sources.length; guard++) {
+      const k = guard % sources.length
+      const ex = ranked[sources[k]][next[k]]
+      if (ex) { out.push(ex); next[k]++ }
     }
-    return { id: newId(), focus: finalFocus, style, exercises: fitSets(picked, prefs.level, minutes, style) }
-  })
+    return out
+  }
+
+  let picked: Exercise[]
+  let finalFocus = focus
+  if (focus === 'mixed') picked = onePerFocus(0, 4, 1)
+  else if (focus === 'full') picked = onePerFocus(variant, n, 0)
+  else if (DAY_SOURCES[focus]) picked = alternate(DAY_SOURCES[focus]!, n)
+  else picked = ranked[focus as Focus].slice(0, n)
+
+  if (picked.length === 0) {
+    // Nothing eligible for this focus: fall back to a mixed day.
+    picked = onePerFocus(0, 4, 0)
+    finalFocus = 'mixed'
+  }
+  return { id: newId(), focus: finalFocus, style, exercises: fitSets(picked, prefs.level, minutes, style) }
+}
+
+export function generatePlanDays({ prefs, minutes, daysPerWeek, focuses, newId = () => crypto.randomUUID() }: GenerateInput): PlanDay[] {
+  let fullIndex = 0
+  return (focuses ?? rotationFor(daysPerWeek)).map((focus) => generateDay(focus, prefs, minutes, focus === 'full' ? fullIndex++ : 0, newId))
 }

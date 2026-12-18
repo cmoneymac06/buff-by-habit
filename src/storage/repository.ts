@@ -1,4 +1,4 @@
-import type { ActiveTimer, GoalVersion, PlanPreferences, PlanVersion, Profile, Session, SessionDetail } from '../domain/types'
+import type { ActiveTimer, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
 
 /**
  * Storage boundary. The app only talks to this interface, so a remote /
@@ -25,6 +25,9 @@ export interface Repository {
   addPreferences(p: PlanPreferences): Promise<void>
   listPlans(userId: string): Promise<PlanVersion[]>
   addPlan(p: PlanVersion): Promise<void>
+  /** Versioned, immutable: the latest per splitId wins (see currentSavedSplits). */
+  listSavedSplits(userId: string): Promise<SavedSplit[]>
+  addSavedSplit(s: SavedSplit): Promise<void>
 
   getActiveTimer(): Promise<ActiveTimer | null>
   setActiveTimer(t: ActiveTimer): Promise<void>

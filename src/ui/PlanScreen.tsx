@@ -1,23 +1,34 @@
 import { useState } from 'react'
 import { exerciseById, FOCUS_LABEL, type Exercise } from '../domain/exercises'
 import { eligibleExercises, estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
-import type { PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
+import type { DayFocus, PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
 import type { AppState } from '../state/useApp'
+import { coverageCheck, focusSources, frequencyLine } from '../domain/splits'
+import { SplitPicker } from './SplitPicker'
 import { PrefsForm } from './PrefsForm'
 
 export const target = (p: { sets: number; reps: number }, ex?: Exercise) =>
   `${p.sets} × ${p.reps}${ex?.unit === 'seconds' ? ' sec' : ''}`
 
-function DayEditor({ day, app, onSave, onCancel }: { day: PlanDay; app: AppState; onSave(d: PlanDay): void; onCancel(): void }) {
+const FOCUS_CHOICES: DayFocus[] = ['push', 'pull', 'legs', 'core', 'upper', 'lower', 'mixed', 'full']
+
+function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
+  day: PlanDay; app: AppState; onSave(d: PlanDay): void; onCancel(): void
+  onMove?(dir: -1 | 1): void; onRemove?(): void
+}) {
   const [items, setItems] = useState<PlannedExercise[]>(day.exercises)
+  const [focus, setFocus] = useState<DayFocus>(day.focus)
   const [style, setStyle] = useState<WorkoutStyle>(day.style ?? 'straight')
   const level = app.preferences?.level ?? 'intermediate'
   const pool = app.preferences
     ? eligibleExercises(app.preferences)
     : eligibleExercises({ equipment: [], level, limitations: [], favorites: [], avoid: [] })
-  const canonical = (focus: PlanDay['focus']) => (focus === 'mixed' || focus === 'full' ? pool : pool.filter((x) => x.focus === focus))
+  const canonical = (focus: PlanDay['focus']) => {
+    const src = focusSources(focus)
+    return src ? pool.filter((x) => src.includes(x.focus)) : pool
+  }
   const options = (current?: string) => {
-    const list = canonical(day.focus)
+    const list = canonical(focus)
     return current && !list.some((x) => x.id === current) ? [exerciseById(current)!, ...list] : list
   }
   const patch = (i: number, p: Partial<PlannedExercise>) => setItems(items.map((x, idx) => (idx === i ? { ...x, ...p } : x)))
@@ -29,6 +40,18 @@ function DayEditor({ day, app, onSave, onCancel }: { day: PlanDay; app: AppState
 
   return (
     <div className="editor">
+      <label className="field-row">
+        <span className="label">Focus</span>
+        <select aria-label="Day focus" value={focus} onChange={(e) => {
+          const f = e.target.value as DayFocus
+          const fresh = app.buildDay(f)
+          setFocus(fresh?.focus ?? f)
+          if (fresh) setItems(fresh.exercises)
+        }}>
+          {FOCUS_CHOICES.map((f) => <option key={f} value={f}>{FOCUS_LABEL[f]}</option>)}
+        </select>
+      </label>
+      <p className="hint" style={{ margin: 0 }}>Changing the focus swaps in a fresh set of exercises for it.</p>
       <div className="seg-toggle" role="group" aria-label="Workout style">
         <button className={style === 'circuit' ? 'on' : ''} onClick={() => setStyle('circuit')}>Circuit</button>
         <button className={style === 'straight' ? 'on' : ''} onClick={() => setStyle('straight')}>Straight sets</button>
@@ -67,8 +90,15 @@ function DayEditor({ day, app, onSave, onCancel }: { day: PlanDay; app: AppState
       <p className="hint">About {Math.round(estimateDaySeconds(items, style) / 60)} min of work (goal {app.plan?.basis.minutes} min, leaving room for rest).</p>
       <div className="row">
         <button className="btn ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn primary" onClick={() => onSave({ ...day, style, exercises: items })}>Save day</button>
+        <button className="btn primary" onClick={() => onSave({ ...day, focus, style, exercises: items })}>Save day</button>
       </div>
+      {(onMove || onRemove) && (
+        <div className="row">
+          {onMove && <button className="btn ghost" onClick={() => onMove(-1)}>Move earlier</button>}
+          {onMove && <button className="btn ghost" onClick={() => onMove(1)}>Move later</button>}
+          {onRemove && <button className="btn ghost" onClick={onRemove}>Remove day</button>}
+        </div>
+      )}
     </div>
   )
 }
@@ -77,6 +107,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
   const [editing, setEditing] = useState<string | null>(null)
   const [prefsOpen, setPrefsOpen] = useState(false)
   const [confirmRegen, setConfirmRegen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const { plan, preferences: prefs } = app
 
   if (!plan || prefsOpen) {
@@ -93,6 +124,18 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
     )
   }
 
+  if (pickerOpen) return <SplitPicker app={app} onClose={() => setPickerOpen(false)} />
+
+  const notes = coverageCheck(plan.days)
+  const days = plan.days
+  const move = async (i: number, dir: -1 | 1) => {
+    const j = i + dir
+    if (j < 0 || j >= days.length) return
+    const next = [...days]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    await app.savePlanDays(next)
+  }
+
   return (
     <div className="stack">
       {app.planStale && (
@@ -103,11 +146,20 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
       )}
       <button className="btn" onClick={onTimerOnly} disabled={!!app.timer}>Just run the timer (no exercises)</button>
       <div className="card">
-        <h3>Your rotation</h3>
+        <div className="week-head">
+          <h3>{plan.splitName ? `${plan.splitName}${plan.source === 'edited' ? ' (edited)' : ''}` : 'Your rotation'}</h3>
+          <button className="link" onClick={() => setPickerOpen(true)}>Change split ›</button>
+        </div>
+        <p className="hint" style={{ marginTop: 6 }}>{frequencyLine(plan.days.map((d) => d.focus), plan.basis.daysPerWeek)} per week</p>
         <p className="hint" style={{ marginTop: 6 }}>
           Workouts follow in order, whichever day you train. Want a different one today? Tap Start this one; the rotation carries on from it.
         </p>
       </div>
+      {notes.length > 0 && (
+        <div className="card note">
+          {notes.map((n) => <p key={n.text} style={{ margin: '0 0 6px' }}>{n.text}</p>)}
+        </div>
+      )}
       {plan.days.map((d, i) => {
         const isNext = app.nextDay?.id === d.id
         const sg = app.suggestions[d.id]
@@ -123,7 +175,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
               </p>
             )}
             {editing === d.id ? (
-              <DayEditor day={d} app={app} onCancel={() => setEditing(null)} onSave={async (nd) => { await app.savePlanDays(plan.days.map((x) => (x.id === d.id ? nd : x))); setEditing(null) }} />
+              <DayEditor day={d} app={app} onCancel={() => setEditing(null)} onMove={days.length > 1 ? (dir) => void move(i, dir) : undefined} onRemove={days.length > 1 ? async () => { await app.savePlanDays(days.filter((x) => x.id !== d.id)); setEditing(null) } : undefined} onSave={async (nd) => { await app.savePlanDays(plan.days.map((x) => (x.id === d.id ? nd : x))); setEditing(null) }} />
             ) : (
               <>
                 <ul className="list">
@@ -147,6 +199,13 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
           </section>
         )
       })}
+      <select aria-label="Add a day" value="" onChange={async (e) => {
+        const fresh = e.target.value ? app.buildDay(e.target.value as DayFocus) : null
+        if (fresh) await app.savePlanDays([...days, fresh])
+      }}>
+        <option value="">+ Add a day…</option>
+        {FOCUS_CHOICES.map((f) => <option key={f} value={f}>{FOCUS_LABEL[f]}</option>)}
+      </select>
       <div className="card">
         <div className="row" style={{ marginTop: 0 }}>
           <button className="btn" onClick={() => setPrefsOpen(true)}>Preferences</button>

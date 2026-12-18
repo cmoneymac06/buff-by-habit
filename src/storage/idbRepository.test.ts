@@ -87,4 +87,28 @@ describe('IdbRepository', () => {
     expect((await repo.listSessions('u1')).map((s) => s.id)).toEqual(['old'])
     expect((await repo.listSessionDetails('u1')).map((s) => s.sessionId)).toEqual(['old'])
   })
+
+  it('stores saved splits per user and upgrades a version 2 database', async () => {
+    const { openDB } = await import('idb')
+    const v2 = await openDB('test-7', 2, {
+      upgrade(db) {
+        db.createObjectStore('profile', { keyPath: 'key' })
+        db.createObjectStore('goals', { keyPath: 'id' }).createIndex('byUser', 'userId')
+        db.createObjectStore('sessions', { keyPath: 'id' }).createIndex('byUser', 'userId')
+        db.createObjectStore('sessionDetails', { keyPath: 'sessionId' }).createIndex('byUser', 'userId')
+        db.createObjectStore('activeTimer', { keyPath: 'key' })
+        db.createObjectStore('preferences', { keyPath: 'id' }).createIndex('byUser', 'userId')
+        db.createObjectStore('plans', { keyPath: 'id' }).createIndex('byUser', 'userId')
+      },
+    })
+    await v2.add('sessions', session('old'))
+    v2.close()
+    const repo = new IdbRepository('test-7')
+    expect((await repo.listSessions('u1')).map((s) => s.id)).toEqual(['old'])
+    const split = { ...meta, id: 'sp1', splitId: 'sp1', name: 'Mine', days: [] }
+    await repo.addSavedSplit(split)
+    await repo.addSavedSplit(split)
+    await repo.addSavedSplit({ ...split, id: 'sp2', splitId: 'sp2', userId: 'other' })
+    expect(await repo.listSavedSplits('u1')).toEqual([split])
+  })
 })

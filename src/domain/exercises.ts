@@ -59,6 +59,8 @@ export const LIBRARY: readonly Exercise[] = [
   e('pullup', 'Pullups', 'pull', 3, [3, 6, 10], 20, { equipment: ['pullup_bar'], stress: ['shoulders'], secPerRep: 4 }),
   e('inverted_row', 'Table rows', 'pull', 2, [6, 10, 15], 25, { stress: ['shoulders'], tip: 'Lie under a sturdy table and pull your chest up to it.' }),
   e('superman', 'Supermans', 'pull', 1, [10, 12, 15], 25, { stress: ['back'] }),
+  e('reverse_snow_angel', 'Reverse snow angels', 'pull', 1, [8, 12, 15], 25, { stress: ['back'], tip: 'Lie face down, lift your chest and sweep your arms from your sides to overhead.' }),
+  e('towel_row', 'Towel rows', 'pull', 2, [6, 10, 12], 20, { stress: ['shoulders'], tip: 'Loop a towel around a sturdy door handle (door closed), lean back and row yourself up.' }),
   e('band_row', 'Band rows', 'pull', 1, [10, 12, 15], 25, { equipment: ['bands'] }),
   e('db_row', 'Dumbbell rows', 'pull', 2, [8, 10, 12], 20, { equipment: ['dumbbells'], stress: ['back'] }),
   // Core
@@ -85,4 +87,4 @@ export const EQUIPMENT_LABEL: Record<Equipment, string> = {
 export const LIMITATION_LABEL: Record<Limitation, string> = {
   knees: 'Knees', wrists: 'Wrists', shoulders: 'Shoulders', back: 'Lower back',
 }
-export const FOCUS_LABEL = { push: 'Push', legs: 'Legs', pull: 'Pull', core: 'Core', mixed: 'Mixed', full: 'Full body' } as const
+export const FOCUS_LABEL = { push: 'Push', legs: 'Legs', pull: 'Pull', core: 'Core', mixed: 'Mixed', full: 'Full body', upper: 'Upper body', lower: 'Lower body' } as const
