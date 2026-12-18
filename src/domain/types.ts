@@ -1,0 +1,165 @@
+/**
+ * Core data model.
+ *
+ * Sync-readiness rules (do not break these as the app grows):
+ *  - Every record has a UUID `id`, a `userId`, a `deviceId` and `createdAt`.
+ *  - Sessions are immutable events. Streaks, XP and levels are always DERIVED
+ *    from sessions + goal history, never stored as counters.
+ *  - Goals are versioned with an effective date; history is never rewritten.
+ *  - Calendar days are stored as `DateKey` strings computed in the user's
+ *    timezone at the time of the event, so the engine needs no timezone math.
+ *  - Private detail (exercises) lives apart from the shareable summary
+ *    (the session itself), so a future journey can share only the summary.
+ */
+
+/** Local calendar day as `YYYY-MM-DD`. */
+export type DateKey = string
+
+/** Monday = 0 ... Sunday = 6 (weeks are calendar weeks, Mon–Sun). */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+
+export interface RecordMeta {
+  id: string
+  userId: string
+  deviceId: string
+  /** ISO-8601 UTC instant. */
+  createdAt: string
+}
+
+export interface Profile {
+  userId: string
+  deviceId: string
+  timezone: string
+  createdAt: string
+}
+
+/** One version of the user's goal. Later versions supersede earlier ones. */
+export interface GoalVersion extends RecordMeta {
+  /** First day this goal applies to. */
+  effectiveFrom: DateKey
+  /** Planned workout weekdays. Weekly quota = its length. */
+  plannedWeekdays: Weekday[]
+  minutesPerWorkout: number
+}
+
+/** Shareable summary of one workout attempt. Immutable once written. */
+export interface Session extends RecordMeta {
+  startedAt: string
+  endedAt: string
+  timezone: string
+  /** Local day the session started on (in `timezone`). */
+  dateKey: DateKey
+  plannedSeconds: number
+  elapsedSeconds: number
+  /** True only if the full planned time was run. Only these count. */
+  completed: boolean
+}
+
+export type Focus = 'push' | 'legs' | 'pull' | 'core'
+/** `mixed` = one of each focus; `full` = full-body variant. */
+export type DayFocus = Focus | 'mixed' | 'full'
+export type Equipment = 'pullup_bar' | 'dumbbells' | 'bands'
+export type Limitation = 'knees' | 'wrists' | 'shoulders' | 'back'
+export type Level = 'beginner' | 'intermediate' | 'advanced'
+/** circuit: one set of each exercise per round. straight: all sets of one exercise, then the next. */
+export type WorkoutStyle = 'circuit' | 'straight'
+
+/** What the user has and can do. Versioned: the latest record wins. */
+export interface PlanPreferences extends RecordMeta {
+  equipment: Equipment[]
+  level: Level
+  limitations: Limitation[]
+  favorites: string[]
+  avoid: string[]
+  /** Missing on older records: treated as circuit when building a plan. */
+  style?: WorkoutStyle
+}
+
+export interface PlannedExercise {
+  exerciseId: string
+  sets: number
+  /** Reps, or seconds for hold exercises. */
+  reps: number
+}
+
+export interface PlanDay {
+  /** Stable across edits, so rotation position and history survive them. */
+  id: string
+  focus: DayFocus
+  /** Missing on older plans: treated as straight sets. */
+  style?: WorkoutStyle
+  exercises: PlannedExercise[]
+}
+
+/** The workout plan: an ordered rotation (queue) of days. Versioned. */
+export interface PlanVersion extends RecordMeta {
+  days: PlanDay[]
+  basis: { minutes: number; daysPerWeek: number }
+  source: 'generated' | 'edited' | 'progressed'
+}
+
+export interface ExerciseResult {
+  exerciseId: string
+  name: string
+  sets: number
+  reps: number
+  unit: 'reps' | 'seconds'
+  /** `done` only when every planned set was completed. */
+  status: 'done' | 'skipped'
+  /** Sets actually completed. Missing on older records. */
+  setsDone?: number
+  /** 0 = part of the plan, 1+ = bonus round. */
+  bonusRound: number
+}
+
+/** Private workout detail, kept separate from the Session summary. */
+export interface SessionDetail {
+  sessionId: string
+  userId: string
+  planVersionId: string | null
+  planDayId: string | null
+  focus: DayFocus | null
+  exercises: ExerciseResult[]
+  /** The whole plan was finished with time to spare (bonus rounds ran). */
+  tooLight: boolean
+}
+
+export interface GuidedItem {
+  key: string
+  exerciseId: string
+  name: string
+  sets: number
+  reps: number
+  unit: 'reps' | 'seconds'
+  /** Circuit workouts: which round this is, out of `rounds`. */
+  round?: number
+  rounds?: number
+  /** Estimated time, used to weight the progress bar. */
+  estSeconds: number
+  bonusRound: number
+  status: 'pending' | 'done' | 'skipped'
+}
+
+/** Progress through a plan day during a timer. Persisted with the timer. */
+export interface GuidedRun {
+  planVersionId: string
+  planDayId: string
+  focus: DayFocus
+  items: GuidedItem[]
+  /** Share of the timer elapsed (0..1) when the plan was first finished. */
+  planFinishedAt?: number
+}
+
+/** A timer in progress. Stored so it survives reloads and screen lock. */
+export interface ActiveTimer {
+  sessionId: string
+  /** Epoch ms when the timer started. */
+  startedAtMs: number
+  plannedSeconds: number
+  /** Total ms spent paused in earlier pauses. */
+  pausedTotalMs: number
+  /** Epoch ms when the current pause began, if paused now. */
+  pausedAtMs: number | null
+  /** Present for guided workouts. */
+  guided?: GuidedRun
+}

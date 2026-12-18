@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { levelInfo } from './domain/xp'
+import { useApp } from './state/useApp'
+import { useMilestoneQueue } from './state/useMilestones'
+import { RestoreButton } from './ui/Backup'
+import { Celebration } from './ui/Celebration'
+import { Goals } from './ui/Goals'
+import { Home } from './ui/Home'
+import { Me } from './ui/Me'
+import { PlanScreen } from './ui/PlanScreen'
+import { PrefsForm } from './ui/PrefsForm'
+import { GoalForm } from './ui/Setup'
+import { CompletionScreen, TimerScreen } from './ui/Timer'
+
+type Tab = 'home' | 'goals' | 'workouts' | 'me'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'goals', label: 'Goals' },
+  { id: 'workouts', label: 'Workouts' },
+  { id: 'me', label: 'Me' },
+]
+const SKIP_KEY = 'streak.planSkipped'
+
+export default function App() {
+  const app = useApp()
+  const [tab, setTab] = useState<Tab>('home')
+  const [showTimer, setShowTimer] = useState(false)
+  const [planSkipped, setPlanSkipped] = useState(() => {
+    try { return localStorage.getItem(SKIP_KEY) === '1' } catch { return false }
+  })
+  const ev = app.evaluation
+  const { pending, markSeen } = useMilestoneQueue(ev.milestones, !app.loading && ev.hasGoal)
+
+  if (app.loadError) {
+    return (
+      <div className="app"><main><div className="card">
+        <h2>Can't save data here</h2>
+        <p className="muted">This browser blocked local storage, so Streak can't keep your workouts. Try opening it in a normal (non-private) browser tab.</p>
+      </div></main></div>
+    )
+  }
+  if (app.loading) return <div className="app"><p className="muted center">Loading…</p></div>
+
+  if (!app.profile || app.goals.length === 0) {
+    return (
+      <div className="app">
+        <header><h1>Streak</h1></header>
+        <main>
+          <GoalForm
+            title="Set your goal"
+            intro="Pick the days you plan to work out and how long each workout is. The full timer has to finish for a day to count."
+            submitLabel="Start building the habit"
+            onSubmit={(days, minutes) => app.setupGoal(days, minutes)}
+          />
+          <div className="center" style={{ marginTop: 14 }}><RestoreButton app={app} label="Already have a backup? Restore it" /></div>
+        </main>
+      </div>
+    )
+  }
+
+  if (!app.plan && !planSkipped) {
+    return (
+      <div className="app">
+        <header><h1>Streak</h1></header>
+        <main>
+          <PrefsForm
+            title="Build your workout plan"
+            intro="Tell me what you have and what you're comfortable with. I'll build a rotation of workouts sized to your goal."
+            submitLabel="Build my plan"
+            onSubmit={(p) => app.savePreferences(p)}
+            onSkip={() => { try { localStorage.setItem(SKIP_KEY, '1') } catch { /* ignore */ } setPlanSkipped(true) }}
+          />
+        </main>
+      </div>
+    )
+  }
+
+  const timerOpen = showTimer || !!app.timer
+  const level = levelInfo(ev.xp)
+  const start = async (timerOnly: boolean) => {
+    await app.startWorkout({ timerOnly })
+    setShowTimer(true)
+  }
+
+  // Overlays, in priority order: the workout, its result, then milestone celebrations.
+  const showCompletion = !!app.lastResult
+  const celebrating = !timerOpen && !showCompletion && pending.length > 0
+  const first = pending[0]
+  const xpBefore = ev.xp - pending.reduce((sum, m) => sum + m.xp, 0)
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Streak</h1>
+        <button className="chip-level" onClick={() => setTab('goals')} aria-label="Level and XP bonus">
+          Lv {level.level} · {ev.xpMultiplier.toFixed(1)}×
+        </button>
+      </header>
+      <main>
+        {tab === 'home' && <Home app={app} onStart={() => start(false)} onOpenPlan={() => setTab('workouts')} />}
+        {tab === 'goals' && <Goals app={app} />}
+        {tab === 'workouts' && <PlanScreen app={app} onTimerOnly={() => start(true)} />}
+        {tab === 'me' && <Me app={app} />}
+      </main>
+      <nav>
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
+        ))}
+      </nav>
+      {timerOpen && !showCompletion && <TimerScreen app={app} onClose={() => setShowTimer(false)} />}
+      {showCompletion && <CompletionScreen app={app} onClose={() => setShowTimer(false)} />}
+      {celebrating && first && (
+        <Celebration key={first.id} milestone={first} xpBefore={xpBefore} streakDays={ev.streakDays} onDone={() => markSeen(first.id)} />
+      )}
+    </div>
+  )
+}

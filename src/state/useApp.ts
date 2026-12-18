@@ -1,0 +1,356 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { dateKeyFromInstant, nextWeekStart } from '../domain/dates'
+import { buildBackup, type BackupFile } from '../domain/backup'
+import { generatePlanDays, type PrefsInput } from '../domain/generator'
+import { buildRun, completeCurrent, resultsOf, skipCurrent, wasTooLight } from '../domain/guided'
+import { latestPlan, nextPlanDay } from '../domain/plan'
+import { applySuggestion, suggestProgression, type Suggestion } from '../domain/progression'
+import { evaluate, type Evaluation } from '../domain/streak'
+import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
+import type { ActiveTimer, GoalVersion, PlanDay, PlanPreferences, PlanVersion, Profile, Session, SessionDetail, Weekday } from '../domain/types'
+import { IdbRepository } from '../storage/idbRepository'
+import type { Repository } from '../storage/repository'
+
+const MIN_SAVED_PARTIAL_SECONDS = 60
+
+const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const uuid = () => crypto.randomUUID()
+
+export interface AppState {
+  loading: boolean
+  /** Set when local storage could not be opened. */
+  loadError: string | null
+  profile: Profile | null
+  goals: GoalVersion[]
+  sessions: Session[]
+  timer: ActiveTimer | null
+  today: string
+  evaluation: Evaluation
+  /** The goal that will apply from next Monday, if one is pending. */
+  pendingGoal: GoalVersion | null
+  preferences: PlanPreferences | null
+  plan: PlanVersion | null
+  details: SessionDetail[]
+  /** The plan day that comes next in the rotation. */
+  nextDay: PlanDay | null
+  /** Progression suggestions keyed by plan day id. */
+  suggestions: Record<string, Suggestion>
+  /** The goal's minutes/days no longer match the plan it was built for. */
+  planStale: boolean
+  /** The workout that just finished, for the completion screen. */
+  lastResult: { session: Session; detail: SessionDetail | null } | null
+  clearLastResult(): void
+  /** Everything on this device, ready to save to a file. */
+  exportBackup(): BackupFile | null
+  /** Replaces this device's data with a backup. */
+  importBackup(b: BackupFile): Promise<void>
+  savePreferences(input: PrefsInput): Promise<void>
+  regeneratePlan(): Promise<void>
+  savePlanDays(days: PlanDay[]): Promise<void>
+  acceptSuggestion(s: Suggestion): Promise<void>
+  completeExercise(): Promise<void>
+  skipExercise(): Promise<void>
+  setupGoal(weekdays: Weekday[], minutes: number): Promise<void>
+  changeGoal(weekdays: Weekday[], minutes: number): Promise<void>
+  startWorkout(opts?: { timerOnly?: boolean }): Promise<void>
+  pauseTimer(): Promise<void>
+  resumeTimer(): Promise<void>
+  /** Ends the timer. `complete` saves a counted session; otherwise a partial. */
+  finishTimer(complete: boolean): Promise<Session | null>
+  discardTimer(): Promise<void>
+}
+
+export function useApp(repoOverride?: Repository): AppState {
+  const repo = useMemo<Repository>(() => repoOverride ?? new IdbRepository(), [repoOverride])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [goals, setGoals] = useState<GoalVersion[]>([])
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [timer, setTimer] = useState<ActiveTimer | null>(null)
+  const [prefsList, setPrefsList] = useState<PlanPreferences[]>([])
+  const [plans, setPlans] = useState<PlanVersion[]>([])
+  const [details, setDetails] = useState<SessionDetail[]>([])
+  const [lastResult, setLastResult] = useState<AppState['lastResult']>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const finishing = useRef(false)
+
+  const load = useCallback(async () => {
+   try {
+    const p = await repo.getProfile()
+    setProfile(p)
+    if (p) {
+      setGoals(await repo.listGoals(p.userId))
+      setSessions(await repo.listSessions(p.userId))
+      setPrefsList(await repo.listPreferences(p.userId))
+      setPlans(await repo.listPlans(p.userId))
+      setDetails(await repo.listSessionDetails(p.userId))
+    }
+    setTimer(await repo.getActiveTimer())
+   } catch (e) {
+    setLoadError(e instanceof Error ? e.message : 'Storage is unavailable')
+   }
+   setLoading(false)
+  }, [repo])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  // Keep "today" fresh when the app returns to the foreground or at midnight.
+  useEffect(() => {
+    const refresh = () => setNow(Date.now())
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    const id = setInterval(refresh, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+      clearInterval(id)
+    }
+  }, [])
+
+  const tz = deviceTimezone()
+  const today = dateKeyFromInstant(now, tz)
+
+  const evaluation = useMemo(() => evaluate({ goals, sessions, today }), [goals, sessions, today])
+
+  const pendingGoal = useMemo(
+    () => [...goals].filter((g) => g.effectiveFrom > today).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1) ?? null,
+    [goals, today],
+  )
+
+  const preferences = useMemo(() => [...prefsList].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1) ?? null, [prefsList])
+  const plan = useMemo(() => latestPlan(plans), [plans])
+  const nextDay = useMemo(() => nextPlanDay(plan, sessions, details), [plan, sessions, details])
+  const latestGoal = useMemo(
+    () => [...goals].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.createdAt.localeCompare(b.createdAt)).at(-1) ?? null,
+    [goals],
+  )
+  const planStale =
+    !!plan && !!latestGoal &&
+    (plan.basis.minutes !== latestGoal.minutesPerWorkout || plan.basis.daysPerWeek !== latestGoal.plannedWeekdays.length)
+  const suggestions = useMemo(() => {
+    const out: Record<string, Suggestion> = {}
+    if (!plan) return out
+    for (const d of plan.days) {
+      const sg = suggestProgression(d, preferences?.level ?? 'intermediate', sessions, details)
+      if (sg) out[d.id] = sg
+    }
+    return out
+  }, [plan, preferences, sessions, details])
+
+  const meta = useCallback(
+    (p: Profile) => ({ id: uuid(), userId: p.userId, deviceId: p.deviceId, createdAt: new Date().toISOString() }),
+    [],
+  )
+
+  const addPlan = useCallback(
+    async (days: PlanDay[], source: PlanVersion['source'], basis: PlanVersion['basis']) => {
+      if (!profile) return
+      const v: PlanVersion = { ...meta(profile), days, basis, source }
+      await repo.addPlan(v)
+      setPlans((prev) => [...prev, v])
+    },
+    [profile, repo, meta],
+  )
+
+  const savePreferences = useCallback(
+    async (input: PrefsInput) => {
+      if (!profile || !latestGoal) return
+      const prefs: PlanPreferences = { ...meta(profile), ...input }
+      await repo.addPreferences(prefs)
+      setPrefsList((prev) => [...prev, prefs])
+      const basis = { minutes: latestGoal.minutesPerWorkout, daysPerWeek: latestGoal.plannedWeekdays.length }
+      await addPlan(generatePlanDays({ prefs: input, minutes: basis.minutes, daysPerWeek: basis.daysPerWeek }), 'generated', basis)
+    },
+    [profile, latestGoal, repo, meta, addPlan],
+  )
+
+  const regeneratePlan = useCallback(async () => {
+    if (!preferences || !latestGoal) return
+    const basis = { minutes: latestGoal.minutesPerWorkout, daysPerWeek: latestGoal.plannedWeekdays.length }
+    await addPlan(generatePlanDays({ prefs: preferences, minutes: basis.minutes, daysPerWeek: basis.daysPerWeek }), 'generated', basis)
+  }, [preferences, latestGoal, addPlan])
+
+  const savePlanDays = useCallback(
+    async (days: PlanDay[]) => {
+      if (!plan) return
+      await addPlan(days, 'edited', plan.basis)
+    },
+    [plan, addPlan],
+  )
+
+  const acceptSuggestion = useCallback(
+    async (sg: Suggestion) => {
+      if (!plan) return
+      await addPlan(plan.days.map((d) => (d.id === sg.planDayId ? applySuggestion(d, sg) : d)), 'progressed', plan.basis)
+    },
+    [plan, addPlan],
+  )
+
+  const addGoal = useCallback(
+    async (p: Profile, weekdays: Weekday[], minutes: number, effectiveFrom: string) => {
+      const g: GoalVersion = {
+        id: uuid(),
+        userId: p.userId,
+        deviceId: p.deviceId,
+        createdAt: new Date().toISOString(),
+        effectiveFrom,
+        plannedWeekdays: [...weekdays].sort((a, b) => a - b),
+        minutesPerWorkout: minutes,
+      }
+      await repo.addGoal(g)
+      setGoals((prev) => [...prev, g])
+    },
+    [repo],
+  )
+
+  const setupGoal = useCallback(
+    async (weekdays: Weekday[], minutes: number) => {
+      const p: Profile = profile ?? { userId: uuid(), deviceId: uuid(), timezone: tz, createdAt: new Date().toISOString() }
+      if (!profile) {
+        await repo.saveProfile(p)
+        setProfile(p)
+      }
+      await addGoal(p, weekdays, minutes, dateKeyFromInstant(Date.now(), tz))
+    },
+    [profile, repo, addGoal, tz],
+  )
+
+  const changeGoal = useCallback(
+    async (weekdays: Weekday[], minutes: number) => {
+      if (!profile) return
+      // Takes effect next Monday so past and current weeks are never rewritten.
+      await addGoal(profile, weekdays, minutes, nextWeekStart(dateKeyFromInstant(Date.now(), tz)))
+    },
+    [profile, addGoal, tz],
+  )
+
+  const startWorkout = useCallback(
+    async (opts?: { timerOnly?: boolean }) => {
+      const g = evaluation.goal
+      if (!g || timer) return
+      let t = startTimer(uuid(), g.minutesPerWorkout * 60, Date.now())
+      if (plan && nextDay && !opts?.timerOnly) t = { ...t, guided: buildRun(plan, nextDay) }
+      await repo.setActiveTimer(t)
+      setTimer(t)
+    },
+    [evaluation.goal, timer, repo, plan, nextDay],
+  )
+
+  const updateRun = useCallback(
+    async (step: typeof completeCurrent) => {
+      if (!timer?.guided) return
+      const fraction = Math.min(1, elapsedSeconds(timer, Date.now()) / timer.plannedSeconds)
+      const t = { ...timer, guided: step(timer.guided, fraction) }
+      setTimer(t) // update the screen first; saving to storage can lag a moment
+      await repo.setActiveTimer(t)
+    },
+    [timer, repo],
+  )
+  const completeExercise = useCallback(() => updateRun(completeCurrent), [updateRun])
+  const skipExercise = useCallback(() => updateRun(skipCurrent), [updateRun])
+
+  const pauseTimer = useCallback(async () => {
+    if (!timer) return
+    const t = pause(timer, Date.now())
+    setTimer(t)
+    await repo.setActiveTimer(t)
+  }, [timer, repo])
+
+  const resumeTimer = useCallback(async () => {
+    if (!timer) return
+    const t = resume(timer, Date.now())
+    setTimer(t)
+    await repo.setActiveTimer(t)
+  }, [timer, repo])
+
+  const finishTimer = useCallback(
+    async (complete: boolean) => {
+      if (!timer || !profile || finishing.current) return null
+      finishing.current = true
+      try {
+        const nowMs = Date.now()
+        const done = complete && isComplete(timer, nowMs)
+        const elapsed = done ? timer.plannedSeconds : elapsedSeconds(timer, nowMs)
+        let saved: Session | null = null
+        if (done || elapsed >= MIN_SAVED_PARTIAL_SECONDS) {
+          saved = {
+            id: timer.sessionId,
+            userId: profile.userId,
+            deviceId: profile.deviceId,
+            createdAt: new Date().toISOString(),
+            startedAt: new Date(timer.startedAtMs).toISOString(),
+            endedAt: new Date(done ? completionInstantMs(timer, nowMs) : nowMs).toISOString(),
+            timezone: tz,
+            dateKey: dateKeyFromInstant(timer.startedAtMs, tz),
+            plannedSeconds: timer.plannedSeconds,
+            elapsedSeconds: elapsed,
+            completed: done,
+          }
+          await repo.addSession(saved)
+          setSessions((prev) => [...prev, saved!])
+          let detail: SessionDetail | null = null
+          if (timer.guided) {
+            const run = timer.guided
+            detail = {
+              sessionId: saved.id,
+              userId: profile.userId,
+              planVersionId: run.planVersionId,
+              planDayId: run.planDayId,
+              focus: run.focus,
+              exercises: resultsOf(run),
+              tooLight: done && wasTooLight(run),
+            }
+            await repo.saveSessionDetail(detail)
+            setDetails((prev) => [...prev, detail!])
+          }
+          if (done) setLastResult({ session: saved, detail })
+        }
+        await repo.clearActiveTimer()
+        setTimer(null)
+        return saved
+      } finally {
+        finishing.current = false
+      }
+    },
+    [timer, profile, repo, tz],
+  )
+
+  const exportBackup = useCallback(
+    () =>
+      profile
+        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans })
+        : null,
+    [profile, goals, sessions, details, prefsList, plans],
+  )
+
+  const importBackup = useCallback(
+    async (b: BackupFile) => {
+      await repo.clearActiveTimer()
+      await repo.saveProfile(b.profile)
+      for (const g of b.goals) await repo.addGoal(g)
+      for (const x of b.sessions) await repo.addSession(x)
+      for (const d of b.sessionDetails) await repo.saveSessionDetail(d)
+      for (const p of b.preferences) await repo.addPreferences(p)
+      for (const p of b.plans) await repo.addPlan(p)
+      await load()
+    },
+    [repo, load],
+  )
+
+  const discardTimer = useCallback(async () => {
+    await repo.clearActiveTimer()
+    setTimer(null)
+  }, [repo])
+
+  return {
+    loading, loadError, profile, goals, sessions, timer, today, evaluation, pendingGoal,
+    preferences, plan, details, nextDay, suggestions, planStale, lastResult,
+    clearLastResult: () => setLastResult(null),
+    exportBackup, importBackup,
+    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise,
+    setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,
+  }
+}

@@ -1,0 +1,128 @@
+import { useMemo, useState } from 'react'
+import { EQUIPMENT_LABEL, FOCUS_LABEL, LIBRARY, LIMITATION_LABEL } from '../domain/exercises'
+import { eligibleExercises, type PrefsInput } from '../domain/generator'
+import type { Equipment, Level, Limitation, WorkoutStyle } from '../domain/types'
+
+const LEVELS: { id: Level; label: string; hint: string }[] = [
+  { id: 'beginner', label: 'Beginner', hint: 'New or returning' },
+  { id: 'intermediate', label: 'Intermediate', hint: 'Train sometimes' },
+  { id: 'advanced', label: 'Advanced', hint: 'Train regularly' },
+]
+
+const STYLES: { id: WorkoutStyle; label: string; hint: string }[] = [
+  { id: 'circuit', label: 'Circuit', hint: 'One set of each exercise, then repeat' },
+  { id: 'straight', label: 'Straight sets', hint: 'All sets of one exercise, then the next' },
+]
+
+const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+
+interface Props {
+  title: string
+  intro: string
+  submitLabel: string
+  initial?: PrefsInput
+  onSubmit(p: PrefsInput): void | Promise<void>
+  onSkip?(): void
+  onCancel?(): void
+}
+
+export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip, onCancel }: Props) {
+  const [equipment, setEquipment] = useState<Equipment[]>(initial?.equipment ?? [])
+  const [level, setLevel] = useState<Level>(initial?.level ?? 'intermediate')
+  const [style, setStyle] = useState<WorkoutStyle>(initial?.style ?? 'circuit')
+  const [limitations, setLimitations] = useState<Limitation[]>(initial?.limitations ?? [])
+  const [favorites, setFavorites] = useState<string[]>(initial?.favorites ?? [])
+  const [avoid, setAvoid] = useState<string[]>(initial?.avoid ?? [])
+
+  // What could be picked as a favorite: doable with this equipment/level/limits.
+  const doable = useMemo(
+    () => eligibleExercises({ equipment, level, limitations, favorites: [], avoid: [] }),
+    [equipment, level, limitations],
+  )
+  // What could be avoided: anything doable with this equipment (ignores level/limits).
+  const owned = useMemo(() => LIBRARY.filter((x) => x.equipment.every((q) => equipment.includes(q))), [equipment])
+
+  const submit = () =>
+    onSubmit({
+      equipment,
+      level,
+      style,
+      limitations,
+      favorites: favorites.filter((id) => doable.some((x) => x.id === id) && !avoid.includes(id)),
+      avoid: avoid.filter((id) => owned.some((x) => x.id === id)),
+    })
+
+  return (
+    <div className="card form">
+      <h2>{title}</h2>
+      <p className="muted">{intro}</p>
+
+      <span className="label">Equipment you have</span>
+      <div className="chips">
+        <span className="chip fixed">Bodyweight</span>
+        {(Object.keys(EQUIPMENT_LABEL) as Equipment[]).map((q) => (
+          <button key={q} type="button" className={equipment.includes(q) ? 'chip on' : 'chip'} aria-pressed={equipment.includes(q)} onClick={() => setEquipment(toggle(equipment, q))}>
+            {EQUIPMENT_LABEL[q]}
+          </button>
+        ))}
+      </div>
+
+      <span className="label">Fitness level</span>
+      <div className="levels">
+        {LEVELS.map((l) => (
+          <button key={l.id} type="button" className={level === l.id ? 'level on' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>
+            <b>{l.label}</b>
+            <small>{l.hint}</small>
+          </button>
+        ))}
+      </div>
+
+      <span className="label">Workout style</span>
+      <div className="levels two">
+        {STYLES.map((o) => (
+          <button key={o.id} type="button" className={style === o.id ? 'level on' : 'level'} aria-pressed={style === o.id} onClick={() => setStyle(o.id)}>
+            <b>{o.label}</b>
+            <small>{o.hint}</small>
+          </button>
+        ))}
+      </div>
+
+      <span className="label">Take it easy on</span>
+      <div className="chips">
+        {(Object.keys(LIMITATION_LABEL) as Limitation[]).map((l) => (
+          <button key={l} type="button" className={limitations.includes(l) ? 'chip on' : 'chip'} aria-pressed={limitations.includes(l)} onClick={() => setLimitations(toggle(limitations, l))}>
+            {LIMITATION_LABEL[l]}
+          </button>
+        ))}
+      </div>
+      <p className="hint">Exercises that load these joints are left out.</p>
+
+      <span className="label">Exercises you like</span>
+      <div className="chips">
+        {doable.map((x) => (
+          <button key={x.id} type="button" className={favorites.includes(x.id) ? 'chip on' : 'chip'} aria-pressed={favorites.includes(x.id)}
+            onClick={() => { setFavorites(toggle(favorites, x.id)); setAvoid(avoid.filter((a) => a !== x.id)) }}>
+            {x.name}
+          </button>
+        ))}
+      </div>
+      <p className="hint">Favorites are picked first when building your plan.</p>
+
+      <span className="label">Never include</span>
+      <div className="chips">
+        {owned.map((x) => (
+          <button key={x.id} type="button" className={avoid.includes(x.id) ? 'chip bad-on' : 'chip'} aria-pressed={avoid.includes(x.id)}
+            onClick={() => { setAvoid(toggle(avoid, x.id)); setFavorites(favorites.filter((f) => f !== x.id)) }}>
+            {x.name} <small>{FOCUS_LABEL[x.focus]}</small>
+          </button>
+        ))}
+      </div>
+
+      <div className="row">
+        {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}
+        {onSkip && <button className="btn ghost" onClick={onSkip}>Skip for now</button>}
+        <button className="btn primary" onClick={() => void submit()}>{submitLabel}</button>
+      </div>
+    </div>
+  )
+}
