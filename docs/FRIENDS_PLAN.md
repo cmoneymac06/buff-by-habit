@@ -1,5 +1,7 @@
 # Friends and partners: plan (not started)
 
+See also POINTS_AND_LEVELS_PLAN.md: partners feed the same points system, and the same floor and faded-level rules apply to the partnership level.
+
 Status: planning only. Nothing here is built. Decisions below are the owner's unless marked **Open**.
 
 ## What it is
