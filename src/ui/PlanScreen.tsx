@@ -43,7 +43,6 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
     const ex = exerciseById(id)!
     patch(i, { exerciseId: id, reps: ex.baseReps[LEVEL_INDEX[level]] })
   }
-  const unused = options().filter((x) => !items.some((i) => i.exerciseId === x.id))
 
   if (creating) {
     return (
@@ -112,15 +111,6 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
           </div>
         )
       })}
-      {unused.length > 0 && (
-        <select aria-label="Add exercise" value="" onChange={(e) => {
-          const ex = exerciseById(e.target.value)
-          if (ex) { setItems([...items, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }]); setOpen(items.length) }
-        }}>
-          <option value="">+ Add exercise…</option>
-          {unused.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select>
-      )}
       <button className="btn" onClick={() => setCreating(true)}>+ New exercise</button>
       <p className="hint">About {Math.round(estimateDaySeconds(items, style) / 60)} min of work (goal {app.plan?.basis.minutes} min, leaving room for rest).</p>
       <div className="row">
