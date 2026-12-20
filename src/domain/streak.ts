@@ -5,7 +5,7 @@ import {
   type TierConfig,
   type TierId,
 } from './config'
-import { addDays, diffDays, weekStartOf } from './dates'
+import { addDays, diffDays, weekdayOf, weekStartOf } from './dates'
 import type { DateKey, GoalVersion, Session, Weekday } from './types'
 
 /**
@@ -27,7 +27,9 @@ import type { DateKey, GoalVersion, Session, Weekday } from './types'
  *    take a miss), so milestones fire the moment the last workout is done.
  *  - A goal change only affects weeks from its effective date; the goal for
  *    a week is the latest version in effect on that week's Monday. The very
- *    first week uses the first goal, with a quota capped by the days left.
+ *    first week uses the first goal. Starting mid-week, only the planned
+ *    days from the start day on count (at least 1), so a late start never
+ *    costs a life for days that came before the app.
  */
 
 export interface TierState {
@@ -231,7 +233,12 @@ export function evaluate(input: {
     const finished = we < input.today
     const goal = goalOn(goals, ws) ?? first
     const countFrom = ws < first.effectiveFrom ? first.effectiveFrom : ws
-    const quota = Math.min(goal.plannedWeekdays.length, diffDays(countFrom, we) + 1)
+    // A partial first week: planned days before the start day are not owed.
+    const plannedFromStart = goal.plannedWeekdays.filter((d) => d >= weekdayOf(countFrom)).length
+    const quota =
+      ws < first.effectiveFrom
+        ? Math.max(1, Math.min(plannedFromStart, diffDays(countFrom, we) + 1))
+        : Math.min(goal.plannedWeekdays.length, diffDays(countFrom, we) + 1)
 
     const daysDone: DateKey[] = []
     for (let d = countFrom; d <= we && d <= input.today; d = addDays(d, 1)) {

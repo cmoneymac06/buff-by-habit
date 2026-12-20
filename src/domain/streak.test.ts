@@ -155,12 +155,29 @@ describe('inactivity', () => {
 })
 
 describe('goal versions', () => {
-  it('first week quota is capped by the days left', () => {
-    // Goal starts on Friday with 5/week: only Fri-Sun remain, so quota is 3.
+  it('starting mid-week only owes the planned days from the start day on', () => {
+    // Mon-Fri plan, started Friday: only Friday was ever a workout day this week, so quota is 1.
     const fri = addDays(MON, 4)
-    const e = evaluate({ goals: [goal(fri)], sessions: [session(fri), session(addDays(fri, 1)), session(addDays(fri, 2))], today: addDays(MON, 7) })
-    expect(e.weeks[0].quota).toBe(3)
-    expect(tier(e, 'week').streakWeeks).toBe(1)
+    const done = evaluate({ goals: [goal(fri)], sessions: [session(fri)], today: addDays(MON, 6) })
+    expect(done.weeks[0].quota).toBe(1)
+    expect(done.currentWeek!.lockedMisses).toBe(0)
+    expect(homeAlert(done)).toBeNull()
+    const after = evaluate({ goals: [goal(fri)], sessions: [session(fri)], today: addDays(MON, 7) })
+    expect(tier(after, 'week').streakWeeks).toBe(1)
+    expect(after.weeks[0].misses).toBe(0)
+  })
+
+  it('a late start counts planned days still ahead, and never asks for more than the days left', () => {
+    const wed = addDays(MON, 2)
+    expect(evaluate({ goals: [goal(wed)], sessions: [], today: wed }).weeks[0].quota).toBe(3) // Wed, Thu, Fri
+    const sat = addDays(MON, 5)
+    expect(evaluate({ goals: [goal(sat)], sessions: [], today: sat }).weeks[0].quota).toBe(1) // nothing planned left: just 1
+    // Planned weekends: Sat+Sun of 2 days left.
+    expect(evaluate({ goals: [goal(sat, [5, 6])], sessions: [], today: sat }).weeks[0].quota).toBe(2)
+  })
+
+  it('a full first week is unchanged', () => {
+    expect(evaluate({ goals: [goal(MON)], sessions: [], today: MON }).weeks[0].quota).toBe(5)
   })
 
   it('a changed goal does not rewrite past weeks', () => {
