@@ -82,7 +82,7 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
         ))}
       </div>
 
-      <button type="button" className="link more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+      <button type="button" className="btn ghost more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
         {more ? '‹ Fewer options' : 'More options ›'}
       </button>
       {!more && <p className="hint" style={{ margin: '4px 0 0' }}>Workout style, joints to go easy on, favorite and excluded exercises.</p>}
@@ -139,7 +139,7 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
 
       <div className="row">
         {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}
-        {onSkip && <button className="btn ghost" onClick={onSkip}>Skip for now</button>}
+        {onSkip && <button className="btn ghost" onClick={onSkip}>Skip. I'll just use the timer</button>}
         <button className="btn primary" onClick={() => void submit()}>{submitLabel}</button>
       </div>
     </div>

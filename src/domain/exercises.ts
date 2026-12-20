@@ -183,4 +183,4 @@ export const customEquipmentId = (label: string): string => 'custom_' + (label.t
 export const LIMITATION_LABEL: Record<Limitation, string> = {
   knees: 'Knees', wrists: 'Wrists', shoulders: 'Shoulders', back: 'Lower back',
 }
-export const FOCUS_LABEL = { push: 'Push', legs: 'Legs', pull: 'Pull', core: 'Core', mixed: 'Mixed', full: 'Full body', upper: 'Upper body', lower: 'Lower body' } as const
+export const FOCUS_LABEL = { push: 'Push', legs: 'Legs', pull: 'Pull', core: 'Core', mixed: 'All-round', full: 'Full body', upper: 'Upper body', lower: 'Lower body' } as const

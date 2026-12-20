@@ -191,7 +191,6 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
         </div>
       )}
       <VarietyCard app={app} />
-      <button className="btn" onClick={onTimerOnly} disabled={!!app.timer}>Just run the timer (no exercises)</button>
       <div className="card rotation">
         <span className="eyebrow">Your rotation</span>
         <h2>{plan.splitName ?? 'Custom'}</h2>
@@ -280,6 +279,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
           </div>
         )}
       </div>
+      <button className="btn ghost" onClick={onTimerOnly} disabled={!!app.timer}>Just run the timer (no exercises)</button>
     </div>
   )
 }

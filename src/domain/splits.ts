@@ -26,13 +26,13 @@ export interface BuiltInSplit {
 export const BUILT_IN_SPLITS: readonly BuiltInSplit[] = [
   {
     id: 'full_body', name: 'Full body',
-    blurb: 'Every session trains a bit of everything.',
+    blurb: 'Every workout trains your whole body.',
     cycle: (d) => Array.from({ length: Math.max(1, d) }, () => 'full' as const),
     suits: '2-3 days a week',
   },
   {
     id: 'upper_lower', name: 'Upper / Lower',
-    blurb: 'Alternates upper-body and lower-body days, so each half gets a day off between.',
+    blurb: 'Alternate upper and lower body.',
     cycle: () => ['upper', 'lower'],
     suits: '4 days a week',
   },
@@ -50,7 +50,7 @@ export const BUILT_IN_SPLITS: readonly BuiltInSplit[] = [
   },
   {
     id: 'rotation5', name: 'Five-day rotation',
-    blurb: 'Push, legs, pull, core, then a mixed day with a bit of everything.',
+    blurb: 'Push, legs, pull, core, then an all-round day with a bit of everything.',
     cycle: () => ['push', 'legs', 'pull', 'core', 'mixed'],
     suits: '5 or more days a week',
   },

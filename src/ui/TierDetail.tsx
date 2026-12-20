@@ -36,7 +36,7 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
       <div className="sheet" role="dialog" aria-label={`${label} details`} style={{ ['--tc' as string]: color }} onClick={(e) => e.stopPropagation()}>
         <div className="week-head">
           <h2 style={{ color, margin: 0 }}>{label} ✓</h2>
-          <button className="link" onClick={onClose}>Close</button>
+          <button className="btn" onClick={onClose}>Close</button>
         </div>
         <p className="muted" style={{ marginTop: 6 }}>{WINDOW_TEXT[id]}</p>
 

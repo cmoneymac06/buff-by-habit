@@ -29,7 +29,7 @@ export function Me({ app, onShowIntro }: { app: AppState; onShowIntro?(): void }
   return (
     <div className="stack">
       <section className="card">
-        <div className="week-head"><h3>Your goal</h3><button className="link" onClick={() => setEditing(true)}>Change</button></div>
+        <div className="week-head"><h3>Your goal</h3><button className="btn" onClick={() => setEditing(true)}>Change</button></div>
         <p style={{ margin: '4px 0' }}>
           {current?.plannedWeekdays.length} days a week · {current?.minutesPerWorkout} min
         </p>
@@ -38,9 +38,9 @@ export function Me({ app, onShowIntro }: { app: AppState; onShowIntro?(): void }
           <p className="note">New goal ({app.pendingGoal.plannedWeekdays.length} days × {app.pendingGoal.minutesPerWorkout} min) starts {formatKey(app.pendingGoal.effectiveFrom)}.</p>
         )}
       </section>
+      <BackupCard app={app} />
       <History app={app} />
       {onShowIntro && <button className="btn" onClick={onShowIntro}>How it works</button>}
-      <BackupCard app={app} />
     </div>
   )
 }

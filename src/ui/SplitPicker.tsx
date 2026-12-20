@@ -7,7 +7,7 @@ import type { AppState } from '../state/useApp'
 type Ref = Parameters<AppState['switchSplit']>[0]
 
 function Chips({ days }: { days: DayFocus[] }) {
-  if (days.length > 1 && days.every((f) => f === days[0])) return <span className="chips"><span className="chip">{FOCUS_LABEL[days[0]]} × {days.length}</span></span>
+  if (days.length > 1 && days.every((f) => f === days[0])) return <span className="chips"><span className="chip">{days.length} days a week</span></span>
   return <span className="chips">{days.map((f, i) => <span key={i} className="chip">{FOCUS_LABEL[f]}</span>)}</span>
 }
 
@@ -29,10 +29,11 @@ export function SplitPicker({ app, onClose }: { app: AppState; onClose(): void }
     onClose()
   }
 
-  const option = (key: string, name: string, cycle: DayFocus[] | null, ref: Ref, current: boolean, tag?: string, extra?: React.ReactNode) => (
+  const option = (key: string, name: string, cycle: DayFocus[] | null, ref: Ref, current: boolean, tag?: string, extra?: React.ReactNode, blurb?: string) => (
     <div key={key} className={current ? 'opt current' : 'opt'}>
       <button className="opt-main" disabled={current} onClick={() => setPending(pending === key ? null : key)}>
         <span className="opt-name">{name}{tag && <small className="badge gold">{tag}</small>}{current && <small className="badge">Current</small>}</span>
+        {blurb && <small className="muted">{blurb}</small>}
         {cycle && <Chips days={cycle} />}
       </button>
       {extra}
@@ -56,7 +57,7 @@ export function SplitPicker({ app, onClose }: { app: AppState; onClose(): void }
       </div>
 
       {BUILT_IN_SPLITS.map((s) =>
-        option(s.id, s.name, s.cycle(days), { kind: 'builtin', id: s.id }, plan?.splitId === s.id, s.id === suggested ? 'Suggested' : undefined),
+        option(s.id, s.name, s.cycle(days), { kind: 'builtin', id: s.id }, plan?.splitId === s.id, s.id === suggested ? 'Suggested' : undefined, undefined, s.blurb),
       )}
 
       {savedSplits.map((s) => {

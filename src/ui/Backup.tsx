@@ -22,7 +22,7 @@ export function RestoreButton({ app, label = 'Restore from a backup' }: { app: A
   return (
     <div>
       <input ref={input} type="file" accept="application/json,.json" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
-      <button className="link" onClick={() => input.current?.click()}>{label}</button>
+      <button className="btn" onClick={() => input.current?.click()}>{label}</button>
       {error && <p className="note bad">{error}</p>}
       {pending && (
         <div className="card confirm">

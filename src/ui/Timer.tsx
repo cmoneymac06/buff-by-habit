@@ -205,10 +205,9 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
   const to = ev.streakDays
   const from = earned > 0 ? Math.max(0, to - 1) : to
   const shown = useCountUp(from, to)
-  const planned = detail?.exercises.filter((x) => x.bonusRound === 0) ?? []
-  const doneCount = planned.filter((x) => x.status === 'done').length
   const sg = detail?.planDayId && !detail.easy ? app.suggestions[detail.planDayId] : undefined
   const [applied, setApplied] = useState(false)
+  const cw = ev.currentWeek
   const weekly = ev.goal?.plannedWeekdays.length ?? 0
   const firstWorkout = app.sessions.filter((x) => x.completed).length === 1
 
@@ -219,33 +218,21 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
         <div className="streak-num">{shown}</div>
         <div className="streak-label">day streak{from !== to ? ' · +1' : ''}</div>
         <p className="xp-pop">+{earned} XP</p>
-        {detail && <p className="muted">{doneCount} of {planned.length} exercises done</p>}
-        {detail?.tooLight && (
-          <div className="card suggest">
-            <b>That plan was too light for you today.</b>
-            <p className="muted">You finished with time to spare, so bonus rounds filled the rest.</p>
-          </div>
-        )}
+        <p className="muted" aria-label={`This week: ${cw?.daysDone.length ?? 0} of ${cw?.quota ?? weekly}`}>
+          This week {Array.from({ length: cw?.quota ?? weekly }, (_, i) => (i < (cw?.daysDone.length ?? 0) ? '●' : '○')).join(' ')}
+        </p>
+        {detail?.tooLight && !sg && <p className="muted">That plan was light, so bonus rounds filled the rest.</p>}
         {sg && !applied && (
           <div className="card suggest">
-            <b>{sg.reason === 'tooLight' ? 'Next time, try this:' : 'You\'ve nailed this one. Level up:'}</b>
+            <b>Ready for more?</b>
             <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{describeChange(c)}</li>)}</ul>
             <div className="row">
               <button className="btn ghost" onClick={() => setApplied(true)}>Not now</button>
-              <button className="btn primary" onClick={() => { void app.acceptSuggestion(sg); setApplied(true) }}>Make it harder</button>
+              <button className="btn primary" onClick={() => { void app.acceptSuggestion(sg); setApplied(true) }}>Level up</button>
             </div>
           </div>
         )}
-        {firstWorkout && (
-          <div className="card suggest tip">
-            <b>Your first workout is done!</b>
-            <ul>
-              <li>XP builds your level. You earned {earned}.</li>
-              <li>Your streak counts workout days.</li>
-              <li>Hit your weekly number ({weekly} {weekly === 1 ? 'workout' : 'workouts'}) to finish a Week. Each missed one costs a heart. Rest days are free.</li>
-            </ul>
-          </div>
-        )}
+        {firstWorkout && <p className="hint">Hit {weekly} {weekly === 1 ? 'workout' : 'workouts'} a week to keep your hearts. Rest days are free.</p>}
         <button className="btn primary big" onClick={() => { app.clearLastResult(); onClose() }}>Continue</button>
       </div>
     </div>
