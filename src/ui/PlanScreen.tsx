@@ -23,6 +23,8 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
   const [focus, setFocus] = useState<DayFocus>(day.focus)
   const [style, setStyle] = useState<WorkoutStyle>(day.style ?? 'straight')
   const [creating, setCreating] = useState(false)
+  // The exercise being edited. The first starts open so the pattern is clear.
+  const [open, setOpen] = useState<number | null>(0)
   const level = app.preferences?.level ?? 'intermediate'
   const pool = app.preferences
     ? eligibleExercises(app.preferences)
@@ -32,7 +34,8 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
     return src ? pool.filter((x) => src.includes(x.focus)) : pool
   }
   const options = (current?: string) => {
-    const list = canonical(focus)
+    // Exercises already in this day are left out, so a swap can't create a duplicate.
+    const list = canonical(focus).filter((x) => x.id === current || !items.some((i) => i.exerciseId === x.id))
     return current && !list.some((x) => x.id === current) ? [exerciseById(current)!, ...list] : list
   }
   const patch = (i: number, p: Partial<PlannedExercise>) => setItems(items.map((x, idx) => (idx === i ? { ...x, ...p } : x)))
@@ -49,7 +52,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
         onSave={async (x) => {
           const id = await app.addCustomExercise(x)
           const ex = id ? exerciseById(id) : undefined
-          if (ex) setItems((cur) => [...cur, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }])
+          if (ex) { setItems((cur) => [...cur, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }]); setOpen(items.length) }
           setCreating(false)
         }}
       />
@@ -64,7 +67,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
           const f = e.target.value as DayFocus
           const fresh = app.buildDay(f)
           setFocus(fresh?.focus ?? f)
-          if (fresh) setItems(fresh.exercises)
+          if (fresh) { setItems(fresh.exercises); setOpen(0) }
         }}>
           {FOCUS_CHOICES.map((f) => <option key={f} value={f}>{FOCUS_LABEL[f]}</option>)}
         </select>
@@ -77,29 +80,42 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
       <p className="hint" style={{ margin: 0 }}>{style === 'circuit' ? 'One set of each exercise per round, then repeat.' : 'All sets of one exercise, then the next.'}</p>
       {items.map((p, i) => {
         const ex = exerciseById(p.exerciseId)
+        if (open !== i) {
+          return (
+            <button className="ed-line" key={`${p.exerciseId}-${i}`} aria-label={`Edit ${ex?.name ?? 'exercise'}`} onClick={() => setOpen(i)}>
+              <span>{ex?.name}</span>
+              <span><small className="muted">{target(p, ex)}</small> <b className="edit-cue">Edit ›</b></span>
+            </button>
+          )
+        }
         return (
-          <div className="ed-row" key={`${p.exerciseId}-${i}`}>
-            <select aria-label="Exercise" value={p.exerciseId} onChange={(e) => swap(i, e.target.value)}>
+          <div className="ed-open" key={`${p.exerciseId}-${i}`}>
+            <div className="week-head">
+              <b>{ex?.name}</b>
+              <button className="chip" disabled={items.length <= 1} onClick={() => { setItems(items.filter((_, idx) => idx !== i)); setOpen(null) }}>✕ Remove</button>
+            </div>
+            <select aria-label="Change exercise" value={p.exerciseId} onChange={(e) => swap(i, e.target.value)}>
               {options(p.exerciseId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
-            <div className="mini-step">
-              <button aria-label="Fewer sets" onClick={() => patch(i, { sets: Math.max(1, p.sets - 1) })}>−</button>
-              <span>{p.sets} sets</span>
-              <button aria-label="More sets" onClick={() => patch(i, { sets: Math.min(8, p.sets + 1) })}>+</button>
+            <div className="ed-steps">
+              <div className="mini-step">
+                <button aria-label="Fewer sets" onClick={() => patch(i, { sets: Math.max(1, p.sets - 1) })}>−</button>
+                <span>{p.sets} sets</span>
+                <button aria-label="More sets" onClick={() => patch(i, { sets: Math.min(8, p.sets + 1) })}>+</button>
+              </div>
+              <div className="mini-step">
+                <button aria-label="Fewer reps" onClick={() => patch(i, { reps: Math.max(1, p.reps - (ex?.unit === 'seconds' ? 5 : 1)) })}>−</button>
+                <span>{p.reps}{ex?.unit === 'seconds' ? ' sec' : ' reps'}</span>
+                <button aria-label="More reps" onClick={() => patch(i, { reps: Math.min(200, p.reps + (ex?.unit === 'seconds' ? 5 : 1)) })}>+</button>
+              </div>
             </div>
-            <div className="mini-step">
-              <button aria-label="Fewer reps" onClick={() => patch(i, { reps: Math.max(1, p.reps - (ex?.unit === 'seconds' ? 5 : 1)) })}>−</button>
-              <span>{p.reps}{ex?.unit === 'seconds' ? ' sec' : ' reps'}</span>
-              <button aria-label="More reps" onClick={() => patch(i, { reps: Math.min(200, p.reps + (ex?.unit === 'seconds' ? 5 : 1)) })}>+</button>
-            </div>
-            <button className="icon-btn" aria-label="Remove exercise" disabled={items.length <= 1} onClick={() => setItems(items.filter((_, idx) => idx !== i))}>✕</button>
           </div>
         )
       })}
       {unused.length > 0 && (
         <select aria-label="Add exercise" value="" onChange={(e) => {
           const ex = exerciseById(e.target.value)
-          if (ex) setItems([...items, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }])
+          if (ex) { setItems([...items, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }]); setOpen(items.length) }
         }}>
           <option value="">+ Add exercise…</option>
           {unused.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
