@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup } from './backup'
 import { allEquipment, allExercises, customEquipmentId, equipmentLabel, exerciseById, isWeighted, setCustomExercises } from './exercises'
 import { eligibleExercises, generateDay } from './generator'
-import { latestCustomExercises } from './splits'
+import { latestCustomExercises, suggestAdditions } from './splits'
 import type { CustomExercise, PlanPreferences } from './types'
 
 const meta = (n: number) => ({ id: `r${n}`, userId: 'u', deviceId: 'd', createdAt: new Date(2026, 0, n).toISOString() })
@@ -83,5 +83,22 @@ describe('backup', () => {
   it('rejects custom exercises from another user', () => {
     const bad = buildBackup({ ...base, customExercises: [{ ...cx(1), userId: 'someone-else' }] })
     expect(() => parseBackup(JSON.stringify(bad))).toThrow()
+  })
+})
+
+describe('suggested additions', () => {
+  it('suggests doable exercises for the day, not already in it, up to four', () => {
+    const out = suggestAdditions(['push'], prefs([]), ['pushup'])
+    expect(out.length).toBeLessThanOrEqual(4)
+    expect(out.length).toBeGreaterThan(0)
+    for (const x of out) { expect(x.focus).toBe('push'); expect(x.id).not.toBe('pushup'); expect(x.equipment).toEqual([]) }
+  })
+  it('puts the user\'s own exercises first', () => {
+    setCustomExercises([cx(1, { focus: 'push', equipment: [], name: 'Mine' })])
+    expect(suggestAdditions(['push'], prefs([]), [])[0].name).toBe('Mine')
+  })
+  it('covers every group for a mixed day', () => {
+    const out = suggestAdditions(null, prefs([]), [], 12)
+    expect(new Set(out.map((x) => x.focus)).size).toBeGreaterThan(1)
   })
 })

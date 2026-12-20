@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { equipmentLabel, exerciseById, FOCUS_LABEL, type Exercise } from '../domain/exercises'
-import { eligibleExercises, estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
+import { estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
 import type { DayFocus, PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { coverageCheck, focusSources } from '../domain/splits'
 import { SplitPicker } from './SplitPicker'
 import { PrefsForm } from './PrefsForm'
 import { ExerciseForm } from './ExerciseForm'
+import { ExercisePicker } from './ExercisePicker'
 import { VarietyCard } from './VarietyCard'
 import { describeChange } from '../domain/progression'
 
@@ -23,25 +24,45 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
   const [focus, setFocus] = useState<DayFocus>(day.focus)
   const [style, setStyle] = useState<WorkoutStyle>(day.style ?? 'straight')
   const [creating, setCreating] = useState(false)
+  // Choosing an exercise to add to the day, or to replace the one at `index`.
+  const [picking, setPicking] = useState<{ index: number | null } | null>(null)
   // The exercise being edited. The first starts open so the pattern is clear.
   const [open, setOpen] = useState<number | null>(0)
   const level = app.preferences?.level ?? 'intermediate'
-  const pool = app.preferences
-    ? eligibleExercises(app.preferences)
-    : eligibleExercises({ equipment: [], level, limitations: [], favorites: [], avoid: [] })
-  const canonical = (focus: PlanDay['focus']) => {
-    const src = focusSources(focus)
-    return src ? pool.filter((x) => src.includes(x.focus)) : pool
-  }
-  const options = (current?: string) => {
-    // Exercises already in this day are left out, so a swap can't create a duplicate.
-    const list = canonical(focus).filter((x) => x.id === current || !items.some((i) => i.exerciseId === x.id))
-    return current && !list.some((x) => x.id === current) ? [exerciseById(current)!, ...list] : list
-  }
   const patch = (i: number, p: Partial<PlannedExercise>) => setItems(items.map((x, idx) => (idx === i ? { ...x, ...p } : x)))
   const swap = (i: number, id: string) => {
     const ex = exerciseById(id)!
     patch(i, { exerciseId: id, reps: ex.baseReps[LEVEL_INDEX[level]] })
+  }
+
+  // Add the chosen exercise to the day, or put it in place of the one being changed.
+  const choose = (id: string) => {
+    const ex = exerciseById(id)
+    if (!ex) return
+    const at = picking?.index ?? null
+    if (at === null) {
+      setItems((cur) => [...cur, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }])
+      setOpen(items.length)
+    } else {
+      swap(at, id)
+    }
+    setPicking(null)
+  }
+
+  if (picking && !creating) {
+    const at = picking.index
+    const sources = at === null ? focusSources(focus) : [exerciseById(items[at].exerciseId)?.focus ?? 'push']
+    return (
+      <ExercisePicker
+        title={at === null ? 'Add exercise' : 'Change exercise'}
+        sources={sources}
+        prefs={app.preferences ?? { equipment: [], level, limitations: [], favorites: [], avoid: [] }}
+        taken={items.map((i) => i.exerciseId)}
+        onPick={choose}
+        onCreate={() => setCreating(true)}
+        onBack={() => setPicking(null)}
+      />
+    )
   }
 
   if (creating) {
@@ -51,7 +72,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
         onSave={async (x) => {
           const id = await app.addCustomExercise(x)
           const ex = id ? exerciseById(id) : undefined
-          if (ex) { setItems((cur) => [...cur, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }]); setOpen(items.length) }
+          if (ex) choose(ex.id)
           setCreating(false)
         }}
       />
@@ -93,9 +114,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
               <b>{ex?.name}</b>
               <button className="chip" disabled={items.length <= 1} onClick={() => { setItems(items.filter((_, idx) => idx !== i)); setOpen(null) }}>✕ Remove</button>
             </div>
-            <select aria-label="Change exercise" value={p.exerciseId} onChange={(e) => swap(i, e.target.value)}>
-              {options(p.exerciseId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
+            <button className="btn" onClick={() => setPicking({ index: i })}>Change exercise</button>
             <div className="ed-steps">
               <div className="mini-step">
                 <button aria-label="Fewer sets" onClick={() => patch(i, { sets: Math.max(1, p.sets - 1) })}>−</button>
@@ -111,7 +130,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
           </div>
         )
       })}
-      <button className="btn" onClick={() => setCreating(true)}>+ New exercise</button>
+      <button className="btn" onClick={() => setPicking({ index: null })}>+ Add exercise</button>
       <p className="hint">About {Math.round(estimateDaySeconds(items, style) / 60)} min of work (goal {app.plan?.basis.minutes} min, leaving room for rest).</p>
       <div className="row">
         <button className="btn ghost" onClick={onCancel}>Cancel</button>

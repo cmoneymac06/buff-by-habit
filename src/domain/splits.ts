@@ -1,5 +1,5 @@
-import { exerciseById } from './exercises'
-import { eligibleExercises, generateDay, generatePlanDays, rotationFor, type PrefsInput } from './generator'
+import { exerciseById, type Exercise } from './exercises'
+import { eligibleExercises, generateDay, generatePlanDays, LEVEL_INDEX, rotationFor, type PrefsInput } from './generator'
 import type { CustomExercise, DayFocus, Focus, PlanDay, PlanVersion, RecordMeta, SavedSplit } from './types'
 
 /** Which basic focuses a day nominally trains. null = every focus (full / mixed). */
@@ -155,4 +155,18 @@ export function daysFromSaved(saved: SavedSplit, prefs: PrefsInput, minutes: num
 /** Days for a built-in split. */
 export function daysFromBuiltIn(split: BuiltInSplit, prefs: PrefsInput, minutes: number, daysPerWeek: number): PlanDay[] {
   return generatePlanDays({ prefs, minutes, daysPerWeek, focuses: split.cycle(daysPerWeek) })
+}
+
+/**
+ * A few exercises worth adding to a day: ones the user can do, that train what the day
+ * trains, and are not in it already. The user's own and favorite exercises come first,
+ * then those closest to their level.
+ */
+export function suggestAdditions(sources: readonly Focus[] | null, prefs: PrefsInput, taken: readonly string[], count = 4): Exercise[] {
+  const target = LEVEL_INDEX[prefs.level] + 1
+  const rank = (x: Exercise) => (x.custom || prefs.favorites.includes(x.id) ? 0 : 100) + Math.abs(x.difficulty - target) * 10
+  return eligibleExercises(prefs)
+    .filter((x) => !taken.includes(x.id) && (!sources || sources.includes(x.focus)))
+    .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
+    .slice(0, count)
 }
