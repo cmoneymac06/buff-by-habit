@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { EQUIPMENT_LABEL, FOCUS_LABEL, LIBRARY, LIMITATION_LABEL } from '../domain/exercises'
+import { allEquipment, allExercises, equipmentLabel, FOCUS_LABEL, LIMITATION_LABEL } from '../domain/exercises'
 import { eligibleExercises, type PrefsInput } from '../domain/generator'
 import type { Equipment, Level, Limitation, WeightUnit, WorkoutStyle } from '../domain/types'
 
@@ -44,7 +44,7 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
     [equipment, level, limitations],
   )
   // What could be avoided: anything doable with this equipment (ignores level/limits).
-  const owned = useMemo(() => LIBRARY.filter((x) => x.equipment.every((q) => equipment.includes(q))), [equipment])
+  const owned = useMemo(() => allExercises().filter((x) => x.equipment.every((q) => equipment.includes(q))), [equipment])
 
   const submit = () =>
     onSubmit({
@@ -65,9 +65,9 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
       <span className="label">Equipment you have</span>
       <div className="chips">
         <span className="chip fixed">Bodyweight</span>
-        {(Object.keys(EQUIPMENT_LABEL) as Equipment[]).map((q) => (
+        {allEquipment().map((q) => (
           <button key={q} type="button" className={equipment.includes(q) ? 'chip on' : 'chip'} aria-pressed={equipment.includes(q)} onClick={() => setEquipment(toggle(equipment, q))}>
-            {EQUIPMENT_LABEL[q]}
+            {equipmentLabel(q)}
           </button>
         ))}
       </div>

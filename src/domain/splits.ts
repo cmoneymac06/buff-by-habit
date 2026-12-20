@@ -1,6 +1,6 @@
 import { exerciseById } from './exercises'
 import { eligibleExercises, generateDay, generatePlanDays, rotationFor, type PrefsInput } from './generator'
-import type { DayFocus, Focus, PlanDay, PlanVersion, RecordMeta, SavedSplit } from './types'
+import type { CustomExercise, DayFocus, Focus, PlanDay, PlanVersion, RecordMeta, SavedSplit } from './types'
 
 /** Which basic focuses a day nominally trains. null = every focus (full / mixed). */
 export function focusSources(focus: DayFocus): Focus[] | null {
@@ -116,6 +116,16 @@ export function currentSavedSplits(records: readonly SavedSplit[]): SavedSplit[]
     if (!cur || r.createdAt.localeCompare(cur.createdAt) >= 0) latest.set(r.splitId, r)
   }
   return [...latest.values()].filter((r) => !r.deleted).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+/** The newest version of each custom exercise (deleted ones included, flagged). */
+export function latestCustomExercises(records: readonly CustomExercise[]): CustomExercise[] {
+  const latest = new Map<string, CustomExercise>()
+  for (const r of records) {
+    const cur = latest.get(r.exerciseId)
+    if (!cur || r.createdAt.localeCompare(cur.createdAt) >= 0) latest.set(r.exerciseId, r)
+  }
+  return [...latest.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
 /** Snapshot of the current plan as a saved split (a new one, or a new version of `splitId`). */

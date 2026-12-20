@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { ActiveTimer, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
+import type { ActiveTimer, CustomExercise, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
 import type { Repository } from './repository'
 
 interface StreakDB extends DBSchema {
@@ -10,11 +10,12 @@ interface StreakDB extends DBSchema {
   preferences: { key: string; value: PlanPreferences; indexes: { byUser: string } }
   plans: { key: string; value: PlanVersion; indexes: { byUser: string } }
   savedSplits: { key: string; value: SavedSplit; indexes: { byUser: string } }
+  customExercises: { key: string; value: CustomExercise; indexes: { byUser: string } }
   activeTimer: { key: string; value: ActiveTimer & { key: 'active' } }
 }
 
 export const DB_NAME = 'streak-app'
-export const DB_VERSION = 3
+export const DB_VERSION = 4
 
 export function openStreakDb(name = DB_NAME): Promise<IDBPDatabase<StreakDB>> {
   return openDB<StreakDB>(name, DB_VERSION, {
@@ -33,6 +34,9 @@ export function openStreakDb(name = DB_NAME): Promise<IDBPDatabase<StreakDB>> {
       }
       if (oldVersion < 3) {
         db.createObjectStore('savedSplits', { keyPath: 'id' }).createIndex('byUser', 'userId')
+      }
+      if (oldVersion < 4) {
+        db.createObjectStore('customExercises', { keyPath: 'id' }).createIndex('byUser', 'userId')
       }
     },
   })
@@ -96,6 +100,13 @@ export class IdbRepository implements Repository {
   }
   async addSavedSplit(s: SavedSplit) {
     await (await this.db).add('savedSplits', s).catch(ignoreConstraint)
+  }
+
+  async listCustomExercises(userId: string) {
+    return (await this.db).getAllFromIndex('customExercises', 'byUser', userId)
+  }
+  async addCustomExercise(x: CustomExercise) {
+    await (await this.db).add('customExercises', x).catch(ignoreConstraint)
   }
 
   async getActiveTimer() {

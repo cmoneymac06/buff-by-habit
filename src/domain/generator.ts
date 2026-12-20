@@ -1,4 +1,4 @@
-import { exerciseById, FOCUS_ORDER, LIBRARY, type Exercise } from './exercises'
+import { allExercises, exerciseById, FOCUS_ORDER, type Exercise } from './exercises'
 import type { DayFocus, Focus, Level, PlanDay, PlannedExercise, PlanPreferences, WorkoutStyle } from './types'
 
 export const LEVEL_INDEX: Record<Level, 0 | 1 | 2> = { beginner: 0, intermediate: 1, advanced: 2 }
@@ -37,7 +37,7 @@ export function estimateDaySeconds(exercises: readonly PlannedExercise[], style:
 }
 
 /** Exercises the user can do: equipment owned, not avoided, no stressed joint. */
-export function eligibleExercises(prefs: PrefsInput, library: readonly Exercise[] = LIBRARY): Exercise[] {
+export function eligibleExercises(prefs: PrefsInput, library: readonly Exercise[] = allExercises()): Exercise[] {
   const maxDifficulty = LEVEL_INDEX[prefs.level] + 1
   return library.filter(
     (x) =>
@@ -48,10 +48,10 @@ export function eligibleExercises(prefs: PrefsInput, library: readonly Exercise[
   )
 }
 
-/** Favorites first, then the difficulty closest to the user's level. */
+/** Favorites (and exercises the user made) first, then the difficulty closest to the user's level. */
 function rank(list: Exercise[], prefs: PrefsInput): Exercise[] {
   const target = LEVEL_INDEX[prefs.level] + 1
-  const score = (x: Exercise) => (prefs.favorites.includes(x.id) ? 100 : 0) - Math.abs(x.difficulty - target) * 10
+  const score = (x: Exercise) => (prefs.favorites.includes(x.id) || x.custom ? 100 : 0) - Math.abs(x.difficulty - target) * 10
   return [...list].sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))
 }
 

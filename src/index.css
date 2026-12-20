@@ -179,3 +179,5 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .mini-step.weight { gap: 8px; padding: 6px 10px; width: 100%; max-width: 280px; }
 .mini-step.weight input { flex: 1; min-width: 0; text-align: center; background: transparent; border: 0; color: var(--text); font: inherit; font-size: 20px; font-weight: 700; }
 .mini-step.weight button { width: 44px; height: 44px; font-size: 22px; }
+.form input[type="text"], .form input:not([type]) { background: #ffffff0d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 15px; width: 100%; box-sizing: border-box; min-width: 0; }
+.form .row input { flex: 1; }

@@ -1,4 +1,4 @@
-import type { Equipment, Focus, Limitation } from './types'
+import type { CustomExercise, Equipment, Focus, Limitation } from './types'
 
 export interface Exercise {
   id: string
@@ -16,16 +16,24 @@ export interface Exercise {
   /** Progression cap before another set is added. */
   maxReps: number
   secPerRep: number
+  /** A weight can be logged for it. */
+  weighted: boolean
+  /** Made by the user. */
+  custom?: boolean
   tip?: string
 }
 
+/** Equipment where a weight is normally logged. */
+const WEIGHT_EQUIPMENT: readonly Equipment[] = ['dumbbells', 'barbell', 'smith_machine', 'kettlebell', 'cables']
+
 const e = (
   id: string, name: string, focus: Focus, difficulty: 1 | 2 | 3, baseReps: [number, number, number], maxReps: number,
-  opts: { equipment?: Equipment[]; stress?: Limitation[]; unit?: 'reps' | 'seconds'; secPerRep?: number; tip?: string } = {},
+  opts: { equipment?: Equipment[]; stress?: Limitation[]; unit?: 'reps' | 'seconds'; secPerRep?: number; weighted?: boolean; tip?: string } = {},
 ): Exercise => ({
   id, name, focus, difficulty, baseReps, maxReps,
   equipment: opts.equipment ?? [], stress: opts.stress ?? [], unit: opts.unit ?? 'reps',
   secPerRep: opts.secPerRep ?? 3, tip: opts.tip,
+  weighted: opts.weighted ?? (opts.equipment ?? []).some((q) => WEIGHT_EQUIPMENT.includes(q)),
 })
 
 /**
@@ -73,20 +81,90 @@ export const LIBRARY: readonly Exercise[] = [
   e('mountain_climber', 'Mountain climbers', 'core', 2, [20, 30, 40], 60, { stress: ['wrists'], secPerRep: 1.5 }),
   e('russian_twist', 'Russian twists', 'core', 2, [12, 20, 30], 50, { stress: ['back'], secPerRep: 2 }),
   e('hollow_hold', 'Hollow hold', 'core', 3, [15, 20, 30], 60, { unit: 'seconds', stress: ['back'] }),
+  // Smith machine
+  e('smith_squat', 'Smith machine squat', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['knees'], tip: 'Feet slightly forward of the bar, lower until thighs are parallel.' }),
+  e('smith_lunge', 'Smith machine lunges', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['knees'] }),
+  e('smith_rdl', 'Smith machine Romanian deadlift', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['back'], tip: 'Push your hips back, keep the bar close to your legs.' }),
+  e('smith_calf_raise', 'Smith machine calf raises', 'legs', 1, [12, 15, 20], 30, { equipment: ['smith_machine'] }),
+  e('smith_bench_press', 'Smith machine bench press', 'push', 2, [8, 10, 12], 20, { equipment: ['smith_machine', 'bench'], stress: ['shoulders'] }),
+  e('smith_shoulder_press', 'Smith machine shoulder press', 'push', 2, [8, 10, 12], 20, { equipment: ['smith_machine', 'bench'], stress: ['shoulders'] }),
+  e('smith_row', 'Smith machine bent-over row', 'pull', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['back'] }),
+  e('smith_inverted_row', 'Smith machine inverted row', 'pull', 2, [6, 10, 12], 20, { equipment: ['smith_machine'], stress: ['shoulders'], weighted: false, tip: 'Set the bar at hip height, lie under it and pull your chest to the bar.' }),
+  // Barbell
+  e('barbell_row', 'Barbell row', 'pull', 2, [8, 10, 12], 20, { equipment: ['barbell'], stress: ['back'] }),
+  e('barbell_rdl', 'Barbell Romanian deadlift', 'legs', 2, [8, 10, 12], 20, { equipment: ['barbell'], stress: ['back'] }),
+  e('barbell_press', 'Barbell overhead press', 'push', 2, [6, 8, 10], 15, { equipment: ['barbell'], stress: ['shoulders'] }),
+  e('barbell_bench', 'Barbell bench press', 'push', 2, [6, 8, 10], 15, { equipment: ['barbell', 'bench'], stress: ['shoulders'] }),
+  // Bench
+  e('db_bench_press', 'Dumbbell bench press', 'push', 2, [8, 10, 12], 20, { equipment: ['dumbbells', 'bench'], stress: ['shoulders'] }),
+  e('step_up', 'Step-ups', 'legs', 1, [8, 10, 12], 20, { equipment: ['bench'], stress: ['knees'], weighted: true }),
+  // Kettlebell
+  e('kb_swing', 'Kettlebell swings', 'legs', 2, [10, 15, 20], 30, { equipment: ['kettlebell'], stress: ['back'], secPerRep: 2, tip: 'Snap your hips forward. Your arms just guide the bell.' }),
+  e('kb_goblet_squat', 'Kettlebell goblet squats', 'legs', 2, [8, 12, 15], 25, { equipment: ['kettlebell'], stress: ['knees'] }),
+  e('kb_row', 'Kettlebell rows', 'pull', 2, [8, 10, 12], 20, { equipment: ['kettlebell'], stress: ['back'] }),
+  e('kb_press', 'Kettlebell press', 'push', 2, [6, 8, 10], 15, { equipment: ['kettlebell'], stress: ['shoulders'] }),
+  // Cable machine
+  e('cable_row', 'Seated cable row', 'pull', 2, [8, 10, 12], 20, { equipment: ['cables'] }),
+  e('cable_pulldown', 'Lat pulldown', 'pull', 2, [8, 10, 12], 20, { equipment: ['cables'], stress: ['shoulders'] }),
+  e('cable_pushdown', 'Triceps pushdown', 'push', 2, [10, 12, 15], 25, { equipment: ['cables'] }),
+  e('cable_crunch', 'Cable crunch', 'core', 2, [10, 12, 15], 25, { equipment: ['cables'] }),
 ]
 
-const BY_ID = new Map(LIBRARY.map((x) => [x.id, x]))
-/** Exercises where a weight can be logged. */
-export const isWeighted = (ex: Pick<Exercise, 'equipment'> | undefined): boolean => !!ex && ex.equipment.includes('dumbbells')
+const BUILT_IN_BY_ID = new Map(LIBRARY.map((x) => [x.id, x]))
 
-export const exerciseById = (id: string): Exercise | undefined => BY_ID.get(id)
+/**
+ * Exercises the user created. The app sets these whenever its records change
+ * (see useApp). Deleted ones still resolve by id, so old plans and history keep
+ * their names, but they are left out of `allExercises`.
+ */
+let customActive: Exercise[] = []
+let customById = new Map<string, Exercise>()
+let customEquipment: Record<string, string> = {}
+
+/** Turns the user's current custom exercise records into library entries. */
+export function customToExercise(c: CustomExercise): Exercise {
+  return {
+    id: c.exerciseId, name: c.name, focus: c.focus, equipment: c.equipment, difficulty: 1, stress: [],
+    unit: c.unit,
+    baseReps: c.unit === 'seconds' ? [20, 30, 45] : [8, 10, 12],
+    maxReps: c.unit === 'seconds' ? 90 : 30,
+    secPerRep: c.unit === 'seconds' ? 1 : 3,
+    weighted: c.weighted, custom: true,
+  }
+}
+
+/** `all` includes deleted ones (to resolve ids); `labels` names equipment the user added. */
+export function setCustomExercises(current: readonly CustomExercise[], all: readonly CustomExercise[] = current): void {
+  customActive = current.map(customToExercise)
+  customById = new Map(all.map((c) => [c.exerciseId, customToExercise(c)]))
+  customEquipment = Object.assign({}, ...all.map((c) => c.equipmentLabels ?? {}))
+}
+
+/** Built-in plus the user's own exercises. */
+export const allExercises = (): readonly Exercise[] => (customActive.length ? [...LIBRARY, ...customActive] : LIBRARY)
+
+/** Exercises where a weight can be logged. */
+export const isWeighted = (ex: Pick<Exercise, 'weighted'> | undefined): boolean => !!ex?.weighted
+
+export const exerciseById = (id: string): Exercise | undefined => BUILT_IN_BY_ID.get(id) ?? customById.get(id)
 
 export const FOCUS_ORDER: readonly Focus[] = ['push', 'legs', 'pull', 'core']
-export const EQUIPMENT_LABEL: Record<Equipment, string> = {
+export const BUILT_IN_EQUIPMENT_LABEL: Record<string, string> = {
   pullup_bar: 'Pullup bar',
   dumbbells: 'Dumbbells',
   bands: 'Resistance bands',
+  bench: 'Bench',
+  barbell: 'Barbell',
+  smith_machine: 'Smith machine',
+  kettlebell: 'Kettlebell',
+  cables: 'Cable machine',
 }
+/** Every piece of equipment the user can pick: built-in first, then ones they added. */
+export const allEquipment = (): Equipment[] => [...Object.keys(BUILT_IN_EQUIPMENT_LABEL), ...Object.keys(customEquipment).filter((q) => !(q in BUILT_IN_EQUIPMENT_LABEL))]
+export const equipmentLabel = (id: Equipment): string => BUILT_IN_EQUIPMENT_LABEL[id] ?? customEquipment[id] ?? id
+
+/** Id for a piece of equipment the user typed in. */
+export const customEquipmentId = (label: string): string => 'custom_' + (label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'item')
 export const LIMITATION_LABEL: Record<Limitation, string> = {
   knees: 'Knees', wrists: 'Wrists', shoulders: 'Shoulders', back: 'Lower back',
 }

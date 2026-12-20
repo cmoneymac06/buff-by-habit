@@ -3,14 +3,14 @@ import { dateKeyFromInstant, nextWeekStart } from '../domain/dates'
 import { buildBackup, type BackupFile } from '../domain/backup'
 import { generateDay, type PrefsInput } from '../domain/generator'
 import { buildRun, completeCurrent, resultsOf, setWeight as setRunWeight, skipCurrent, wasTooLight } from '../domain/guided'
-import { exerciseById, isWeighted } from '../domain/exercises'
+import { customEquipmentId, exerciseById, isWeighted, setCustomExercises } from '../domain/exercises'
 import { lastWeight } from '../domain/weights'
 import { latestPlan, nextPlanDay } from '../domain/plan'
 import { applySuggestion, suggestProgression, type Suggestion } from '../domain/progression'
-import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
+import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, latestCustomExercises, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
-import type { ActiveTimer, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
+import type { ActiveTimer, CustomExercise, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
 
@@ -18,6 +18,17 @@ const MIN_SAVED_PARTIAL_SECONDS = 60
 
 const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const uuid = () => crypto.randomUUID()
+
+export interface NewExercise {
+  name: string
+  focus: Focus
+  /** Ids of equipment it needs. */
+  equipment: string[]
+  /** Names of new equipment the user typed, which become equipment of their own. */
+  newEquipment: string[]
+  unit: 'reps' | 'seconds'
+  weighted: boolean
+}
 
 export interface AppState {
   loading: boolean
@@ -55,6 +66,11 @@ export interface AppState {
   saveCurrentAsSplit(name: string): Promise<void>
   renameSavedSplit(splitId: string, name: string): Promise<void>
   deleteSavedSplit(splitId: string): Promise<void>
+  /** Exercises the user made, newest version of each, without deleted ones. */
+  customExercises: CustomExercise[]
+  /** Adds an exercise (and any new equipment, which the user then owns). Returns its id. */
+  addCustomExercise(input: NewExercise): Promise<string | null>
+  deleteCustomExercise(exerciseId: string): Promise<void>
   /** A fresh day for a focus, from the user's preferences and goal. */
   buildDay(focus: DayFocus): PlanDay | null
   savePreferences(input: PrefsInput): Promise<void>
@@ -86,6 +102,7 @@ export function useApp(repoOverride?: Repository): AppState {
   const [prefsList, setPrefsList] = useState<PlanPreferences[]>([])
   const [plans, setPlans] = useState<PlanVersion[]>([])
   const [splitRecords, setSplitRecords] = useState<SavedSplit[]>([])
+  const [customRecords, setCustomRecords] = useState<CustomExercise[]>([])
   const [details, setDetails] = useState<SessionDetail[]>([])
   const [lastResult, setLastResult] = useState<AppState['lastResult']>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -101,6 +118,7 @@ export function useApp(repoOverride?: Repository): AppState {
       setPrefsList(await repo.listPreferences(p.userId))
       setPlans(await repo.listPlans(p.userId))
       setSplitRecords(await repo.listSavedSplits(p.userId))
+      setCustomRecords(await repo.listCustomExercises(p.userId))
       setDetails(await repo.listSessionDetails(p.userId))
     }
     setTimer(await repo.getActiveTimer())
@@ -173,6 +191,14 @@ export function useApp(repoOverride?: Repository): AppState {
   )
 
   const savedSplits = useMemo(() => currentSavedSplits(splitRecords), [splitRecords])
+
+  // Registered while rendering so everything below sees the user's exercises on first paint.
+  const customExercises = useMemo(() => {
+    const all = latestCustomExercises(customRecords)
+    const active = all.filter((x) => !x.deleted)
+    setCustomExercises(active, all)
+    return active
+  }, [customRecords])
 
   /** Days and labels for the split a rebuild should use: the plan's own split, else the recommended one. */
   const rebuild = useCallback(
@@ -259,6 +285,49 @@ export function useApp(repoOverride?: Repository): AppState {
       await addSplitRecord({ ...cur, ...meta(profile), deleted: true })
     },
     [profile, savedSplits, meta, addSplitRecord],
+  )
+
+  const addCustomExercise = useCallback(
+    async (input: NewExercise) => {
+      const name = input.name.trim()
+      if (!profile || !name) return null
+      const labels: Record<string, string> = {}
+      const ids = [...input.equipment]
+      for (const label of input.newEquipment.map((x) => x.trim()).filter(Boolean)) {
+        const id = customEquipmentId(label)
+        labels[id] = label
+        if (!ids.includes(id)) ids.push(id)
+      }
+      const rec: CustomExercise = {
+        ...meta(profile), exerciseId: uuid(), name, focus: input.focus, equipment: ids,
+        ...(Object.keys(labels).length ? { equipmentLabels: labels } : {}), unit: input.unit, weighted: input.weighted,
+      }
+      await repo.addCustomExercise(rec)
+      setCustomRecords((prev) => [...prev, rec])
+      // Register now, so callers can look the exercise up before the next render.
+      const all = latestCustomExercises([...customRecords, rec])
+      setCustomExercises(all.filter((x) => !x.deleted), all)
+      // The user has what they just said it needs. Saved without rebuilding the plan, so their edits stay.
+      if (preferences && ids.some((q) => !preferences.equipment.includes(q))) {
+        const { id: _id, createdAt: _c, deviceId: _d, userId: _u, ...rest } = preferences
+        const next: PlanPreferences = { ...meta(profile), ...rest, equipment: [...new Set([...preferences.equipment, ...ids])] }
+        await repo.addPreferences(next)
+        setPrefsList((prev) => [...prev, next])
+      }
+      return rec.exerciseId
+    },
+    [profile, repo, meta, preferences, customRecords],
+  )
+
+  const deleteCustomExercise = useCallback(
+    async (exerciseId: string) => {
+      const cur = customExercises.find((x) => x.exerciseId === exerciseId)
+      if (!profile || !cur) return
+      const rec: CustomExercise = { ...cur, ...meta(profile), deleted: true }
+      await repo.addCustomExercise(rec)
+      setCustomRecords((prev) => [...prev, rec])
+    },
+    [profile, repo, meta, customExercises],
   )
 
   const buildDay = useCallback(
@@ -426,9 +495,9 @@ export function useApp(repoOverride?: Repository): AppState {
   const exportBackup = useCallback(
     () =>
       profile
-        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans, savedSplits: splitRecords })
+        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans, savedSplits: splitRecords, customExercises: customRecords })
         : null,
-    [profile, goals, sessions, details, prefsList, plans, splitRecords],
+    [profile, goals, sessions, details, prefsList, plans, splitRecords, customRecords],
   )
 
   const importBackup = useCallback(
@@ -441,6 +510,7 @@ export function useApp(repoOverride?: Repository): AppState {
       for (const p of b.preferences) await repo.addPreferences(p)
       for (const p of b.plans) await repo.addPlan(p)
       for (const x of b.savedSplits ?? []) await repo.addSavedSplit(x)
+      for (const x of b.customExercises ?? []) await repo.addCustomExercise(x)
       await load()
     },
     [repo, load],
@@ -456,6 +526,7 @@ export function useApp(repoOverride?: Repository): AppState {
     preferences, plan, details, nextDay, suggestions, planStale, lastResult,
     clearLastResult: () => setLastResult(null),
     exportBackup, importBackup,
+    customExercises, addCustomExercise, deleteCustomExercise,
     savedSplits, switchSplit, saveCurrentAsSplit, renameSavedSplit, deleteSavedSplit, buildDay,
     savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise, setWeight,
     setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { exerciseById, FOCUS_LABEL, type Exercise } from '../domain/exercises'
+import { equipmentLabel, exerciseById, FOCUS_LABEL, type Exercise } from '../domain/exercises'
 import { eligibleExercises, estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
 import type { DayFocus, PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { coverageCheck, focusSources } from '../domain/splits'
 import { SplitPicker } from './SplitPicker'
 import { PrefsForm } from './PrefsForm'
+import { ExerciseForm } from './ExerciseForm'
 
 export const target = (p: { sets: number; reps: number }, ex?: Exercise) =>
   `${p.sets} × ${p.reps}${ex?.unit === 'seconds' ? ' sec' : ''}`
@@ -19,6 +20,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
   const [items, setItems] = useState<PlannedExercise[]>(day.exercises)
   const [focus, setFocus] = useState<DayFocus>(day.focus)
   const [style, setStyle] = useState<WorkoutStyle>(day.style ?? 'straight')
+  const [creating, setCreating] = useState(false)
   const level = app.preferences?.level ?? 'intermediate'
   const pool = app.preferences
     ? eligibleExercises(app.preferences)
@@ -37,6 +39,20 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
     patch(i, { exerciseId: id, reps: ex.baseReps[LEVEL_INDEX[level]] })
   }
   const unused = options().filter((x) => !items.some((i) => i.exerciseId === x.id))
+
+  if (creating) {
+    return (
+      <ExerciseForm
+        onCancel={() => setCreating(false)}
+        onSave={async (x) => {
+          const id = await app.addCustomExercise(x)
+          const ex = id ? exerciseById(id) : undefined
+          if (ex) setItems((cur) => [...cur, { exerciseId: ex.id, sets: 2, reps: ex.baseReps[LEVEL_INDEX[level]] }])
+          setCreating(false)
+        }}
+      />
+    )
+  }
 
   return (
     <div className="editor">
@@ -87,6 +103,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
           {unused.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       )}
+      <button className="btn" onClick={() => setCreating(true)}>+ New exercise</button>
       <p className="hint">About {Math.round(estimateDaySeconds(items, style) / 60)} min of work (goal {app.plan?.basis.minutes} min, leaving room for rest).</p>
       <div className="row">
         <button className="btn ghost" onClick={onCancel}>Cancel</button>
@@ -108,6 +125,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
   const [prefsOpen, setPrefsOpen] = useState(false)
   const [confirmRegen, setConfirmRegen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [newOpen, setNewOpen] = useState(false)
   const { plan, preferences: prefs } = app
 
   if (!plan || prefsOpen) {
@@ -124,6 +142,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
     )
   }
 
+  if (newOpen) return <ExerciseForm onCancel={() => setNewOpen(false)} onSave={async (x) => { await app.addCustomExercise(x); setNewOpen(false) }} />
   if (pickerOpen) return <SplitPicker app={app} onClose={() => setPickerOpen(false)} />
 
   const notes = coverageCheck(plan.days)
@@ -202,6 +221,22 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
         <option value="">+ Add a day…</option>
         {FOCUS_CHOICES.map((f) => <option key={f} value={f}>{FOCUS_LABEL[f]}</option>)}
       </select>
+      <div className="card">
+        <span className="eyebrow">My exercises</span>
+        {app.customExercises.length === 0 ? (
+          <p className="hint">Got something we don't have? Add your own exercise and use it in any day.</p>
+        ) : (
+          <ul className="list">
+            {app.customExercises.map((x) => (
+              <li key={x.exerciseId}>
+                <span>{x.name} <small className="muted">{FOCUS_LABEL[x.focus]}{x.equipment.length ? ` · ${x.equipment.map(equipmentLabel).join(', ')}` : ''}</small></span>
+                <button className="icon-btn" aria-label={`Delete ${x.name}`} onClick={() => void app.deleteCustomExercise(x.exerciseId)}>✕</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button className="btn" onClick={() => setNewOpen(true)}>+ New exercise</button>
+      </div>
       <div className="card">
         <div className="row" style={{ marginTop: 0 }}>
           <button className="btn" onClick={() => setPrefsOpen(true)}>Preferences</button>

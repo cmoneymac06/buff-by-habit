@@ -58,7 +58,8 @@ export interface Session extends RecordMeta {
 export type Focus = 'push' | 'legs' | 'pull' | 'core'
 /** `mixed` = one of each focus; `full` = full-body variant. */
 export type DayFocus = Focus | 'mixed' | 'full' | 'upper' | 'lower'
-export type Equipment = 'pullup_bar' | 'dumbbells' | 'bands'
+/** Built-in ids (see exercises.ts) or the id of a piece of equipment the user added. */
+export type Equipment = string
 export type Limitation = 'knees' | 'wrists' | 'shoulders' | 'back'
 export type Level = 'beginner' | 'intermediate' | 'advanced'
 /** circuit: one set of each exercise per round. straight: all sets of one exercise, then the next. */
@@ -113,6 +114,25 @@ export interface SavedSplit extends RecordMeta {
   splitId: string
   name: string
   days: Array<{ focus: DayFocus; style?: WorkoutStyle; exercises: PlannedExercise[] }>
+  deleted?: boolean
+}
+
+/**
+ * An exercise the user created. Versioned like saved splits: `exerciseId` is
+ * the stable identity, the latest record per exerciseId wins, and `deleted`
+ * hides it from new plans while old plans and history can still name it.
+ */
+export interface CustomExercise extends RecordMeta {
+  exerciseId: string
+  name: string
+  focus: Focus
+  /** All of these must be owned. Empty = bodyweight. */
+  equipment: Equipment[]
+  /** Names for equipment the user added, keyed by equipment id. */
+  equipmentLabels?: Record<string, string>
+  unit: 'reps' | 'seconds'
+  /** A weight can be logged for it. */
+  weighted: boolean
   deleted?: boolean
 }
 
