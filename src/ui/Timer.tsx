@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MAX_PAUSE_MS } from '../domain/config'
+import { describeChange } from '../domain/progression'
 import { FOCUS_LABEL, exerciseById, isWeighted } from '../domain/exercises'
 import { formatWeight, lastWeight, suggestWeight, weightStep } from '../domain/weights'
 import { currentIndex, progressOf } from '../domain/guided'
@@ -31,7 +32,7 @@ function GuidedPanel({ app, timeFraction, paused }: { app: AppState; timeFractio
   const unit = app.preferences?.weightUnit ?? 'lb'
   const last = current && isWeighted(ex) ? lastWeight(current.exerciseId, app.sessions, app.details) : null
   const step = weightStep(unit)
-  const sw = current && isWeighted(ex) ? suggestWeight(current.exerciseId, app.sessions, app.details) : null
+  const sw = current && !run.easy && isWeighted(ex) ? suggestWeight(current.exerciseId, app.sessions, app.details) : null
   const offer = sw && sw.to.unit === unit && (current?.weight ?? 0) < sw.to.weight ? sw : null
 
   return (
@@ -54,6 +55,7 @@ function GuidedPanel({ app, timeFraction, paused }: { app: AppState; timeFractio
       {current ? (
         <div className={isBonus ? 'now-card bonus' : 'now-card'}>
           {isBonus && <span className="badge gold">Bonus round {current.bonusRound}</span>}
+          {run.easy && !isBonus && <span className="badge">Easy week</span>}
           <small className="muted">{isBonus ? 'Plan finished early. Keep going until the timer ends.' : 'Now'}</small>
           <div className="now-name">{current.name}</div>
           <div className="now-target">{itemTarget(current, ex)}</div>
@@ -72,7 +74,7 @@ function GuidedPanel({ app, timeFraction, paused }: { app: AppState; timeFractio
                   Ready for more? Try {formatWeight(offer.to.weight, offer.to.unit)}
                 </button>
               )}
-              <small className="muted">{last ? `Last time: ${formatWeight(last.weight, last.unit)}` : 'First time: enter what you use'}</small>
+              <small className="muted">{run.easy && last ? 'Easy week: go lighter than usual' : last ? `Last time: ${formatWeight(last.weight, last.unit)}` : 'First time: enter what you use'}</small>
             </div>
           )}
           {current.round !== undefined && current.round > 1 && run.items[idx - 1]?.round !== current.round && (
@@ -84,7 +86,7 @@ function GuidedPanel({ app, timeFraction, paused }: { app: AppState; timeFractio
           </div>
         </div>
       ) : (
-        <div className="now-card"><div className="now-name">All bonus rounds done</div><small className="muted">Rest until the timer ends.</small></div>
+        <div className="now-card"><div className="now-name">{run.easy ? 'Easy week: all done' : 'All bonus rounds done'}</div><small className="muted">{run.easy ? 'Stretch or take a walk until the timer ends.' : 'Rest until the timer ends.'}</small></div>
       )}
 
       {upcoming.length > 0 && (
@@ -205,7 +207,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
   const shown = useCountUp(from, to)
   const planned = detail?.exercises.filter((x) => x.bonusRound === 0) ?? []
   const doneCount = planned.filter((x) => x.status === 'done').length
-  const sg = detail?.planDayId ? app.suggestions[detail.planDayId] : undefined
+  const sg = detail?.planDayId && !detail.easy ? app.suggestions[detail.planDayId] : undefined
   const [applied, setApplied] = useState(false)
 
   return (
@@ -225,7 +227,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
         {sg && !applied && (
           <div className="card suggest">
             <b>{sg.reason === 'tooLight' ? 'Next time, try this:' : 'You\'ve nailed this one. Level up:'}</b>
-            <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{c.name}: {c.from.sets}×{c.from.reps} → {c.to.sets}×{c.to.reps}</li>)}</ul>
+            <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{describeChange(c)}</li>)}</ul>
             <div className="row">
               <button className="btn ghost" onClick={() => setApplied(true)}>Not now</button>
               <button className="btn primary" onClick={() => { void app.acceptSuggestion(sg); setApplied(true) }}>Make it harder</button>

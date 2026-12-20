@@ -95,11 +95,23 @@ export interface PlanDay {
   exercises: PlannedExercise[]
 }
 
+/**
+ * A choice about variety, kept in plan history so it is never lost or counted twice.
+ * `swap` and `easy_week` change what happens; the `_skipped` ones only record "not now".
+ */
+export type VarietyEvent =
+  | { kind: 'swap' }
+  | { kind: 'swap_skipped' }
+  | { kind: 'easy_week'; weekStart: DateKey }
+  | { kind: 'easy_skipped'; weekStart: DateKey }
+
 /** The workout plan: an ordered rotation (queue) of days. Versioned. */
 export interface PlanVersion extends RecordMeta {
   days: PlanDay[]
   basis: { minutes: number; daysPerWeek: number }
-  source: 'generated' | 'edited' | 'progressed'
+  source: 'generated' | 'edited' | 'progressed' | 'varied'
+  /** Set when this version records a variety choice (see variety.ts). */
+  variety?: VarietyEvent
   /** Which split this plan came from (a built-in id or a saved split's splitId). Missing on older plans. */
   splitId?: string
   splitName?: string
@@ -163,6 +175,8 @@ export interface SessionDetail {
   exercises: ExerciseResult[]
   /** The whole plan was finished with time to spare (bonus rounds ran). */
   tooLight: boolean
+  /** Done during an easy week. Ignored for progression and weight suggestions. */
+  easy?: boolean
 }
 
 export interface GuidedItem {
@@ -191,6 +205,8 @@ export interface GuidedRun {
   items: GuidedItem[]
   /** Share of the timer elapsed (0..1) when the plan was first finished. */
   planFinishedAt?: number
+  /** Easy week: lighter targets, and no bonus rounds. */
+  easy?: boolean
 }
 
 /** A timer in progress. Stored so it survives reloads and screen lock. */

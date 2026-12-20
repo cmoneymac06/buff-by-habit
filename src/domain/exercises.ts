@@ -146,6 +146,21 @@ export const allExercises = (): readonly Exercise[] => (customActive.length ? [.
 /** Exercises where a weight can be logged. */
 export const isWeighted = (ex: Pick<Exercise, 'weighted'> | undefined): boolean => !!ex?.weighted
 
+/**
+ * The next step up for an exercise, tried when the user can do what an advanced
+ * trainee starts at (baseReps[2]) and is ready to progress.
+ */
+export const HARDER_VERSION: Readonly<Record<string, string>> = {
+  wall_pushup: 'incline_pushup', incline_pushup: 'pushup', knee_pushup: 'pushup', pushup: 'diamond_pushup',
+  squat: 'reverse_lunge',
+  negative_pullup: 'chinup', band_pullup: 'pullup', chinup: 'pullup',
+  towel_row: 'inverted_row',
+  dead_bug: 'leg_raise', leg_raise: 'hollow_hold', crunch: 'bicycle_crunch', plank: 'hollow_hold',
+}
+
+/** True once the user is doing reps (or seconds) that an advanced trainee would start at. */
+export const readyForHarder = (ex: Pick<Exercise, 'baseReps'>, reps: number): boolean => reps >= ex.baseReps[2]
+
 export const exerciseById = (id: string): Exercise | undefined => BUILT_IN_BY_ID.get(id) ?? customById.get(id)
 
 export const FOCUS_ORDER: readonly Focus[] = ['push', 'legs', 'pull', 'core']

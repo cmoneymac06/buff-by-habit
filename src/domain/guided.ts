@@ -1,5 +1,6 @@
 import { estimateSeconds, PLAN_FILL, REST_SECONDS, TRANSITION_SECONDS } from './generator'
 import { exerciseById } from './exercises'
+import { easyDay } from './variety'
 import type { ExerciseResult, GuidedItem, GuidedRun, PlanDay, PlanVersion, WeightUnit } from './types'
 
 export const MAX_BONUS_ROUNDS = 5
@@ -50,13 +51,14 @@ function circuitItems(day: PlanDay): GuidedItem[] {
 }
 
 /** `startWeights` pre-fills weights (exercise id -> weight), e.g. from last time. */
-export function buildRun(plan: PlanVersion, day: PlanDay, startWeights: Record<string, number> = {}): GuidedRun {
+export function buildRun(plan: PlanVersion, planDay: PlanDay, startWeights: Record<string, number> = {}, easy = false): GuidedRun {
+  const day = easy ? easyDay(planDay) : planDay
   const built =
     day.style === 'circuit'
       ? circuitItems(day)
       : day.exercises.map((_, i) => itemFor(day, i, 0)).filter((x): x is GuidedItem => !!x)
   const items = built.map((x) => (startWeights[x.exerciseId] ? { ...x, weight: startWeights[x.exerciseId] } : x))
-  return { planVersionId: plan.id, planDayId: day.id, focus: day.focus, items }
+  return { planVersionId: plan.id, planDayId: day.id, focus: day.focus, items, ...(easy ? { easy: true } : {}) }
 }
 
 /** Index of the exercise to do now, or -1 when nothing is pending. */
@@ -88,7 +90,7 @@ export function setWeight(run: GuidedRun, weight: number | undefined): GuidedRun
 
 /** When the whole plan is handled early, start another lap as a bonus round. */
 function ensureBonus(run: GuidedRun): GuidedRun {
-  if (currentIndex(run) !== -1) return run
+  if (currentIndex(run) !== -1 || run.easy) return run
   const round = bonusRoundsStarted(run) + 1
   if (round > MAX_BONUS_ROUNDS) return run
   // A straight-sets bonus round repeats the plan; a circuit bonus round is one extra round.
@@ -193,6 +195,7 @@ export const TOO_LIGHT_BEFORE = 0.9
 export function wasTooLight(run: GuidedRun): boolean {
   const base = run.items.filter((x) => x.bonusRound === 0)
   return (
+    !run.easy &&
     run.planFinishedAt !== undefined &&
     run.planFinishedAt < TOO_LIGHT_BEFORE &&
     base.every((x) => x.status === 'done')

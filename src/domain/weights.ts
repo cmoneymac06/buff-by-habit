@@ -4,7 +4,7 @@ export interface LoggedWeight { weight: number; unit: WeightUnit }
 
 /** The weight used the last time this exercise was logged with one, newest session first. */
 export function lastWeight(exerciseId: string, sessions: readonly Session[], details: readonly SessionDetail[]): LoggedWeight | null {
-  const byId = new Map(details.map((d) => [d.sessionId, d]))
+  const byId = new Map(details.filter((d) => !d.easy).map((d) => [d.sessionId, d]))
   const ordered = [...sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   for (const s of ordered) {
     const r = byId.get(s.id)?.exercises.find((e) => e.exerciseId === exerciseId && e.weight !== undefined && e.weight > 0 && (e.setsDone ?? 0) > 0)
@@ -34,7 +34,7 @@ export interface WeightSuggestion {
  * workout where the exercise was not completed.
  */
 export function suggestWeight(exerciseId: string, sessions: readonly Session[], details: readonly SessionDetail[]): WeightSuggestion | null {
-  const byId = new Map(details.map((d) => [d.sessionId, d]))
+  const byId = new Map(details.filter((d) => !d.easy).map((d) => [d.sessionId, d]))
   const logged = [...sessions]
     .filter((s) => s.completed)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -54,4 +54,10 @@ export function suggestWeight(exerciseId: string, sessions: readonly Session[], 
     to: { weight: latest.weight + weightStep(latest.unit), unit: latest.unit },
     reason,
   }
+}
+
+/** About 60% of the usual weight, rounded to a step, for an easy week. Never below one step. */
+export function easyWeight(w: number, unit: WeightUnit): number {
+  const step = weightStep(unit)
+  return Math.max(step, Math.round((w * 0.6) / step) * step)
 }

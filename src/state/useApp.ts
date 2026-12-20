@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { dateKeyFromInstant, nextWeekStart } from '../domain/dates'
+import { dateKeyFromInstant, nextWeekStart, weekStartOf } from '../domain/dates'
 import { buildBackup, type BackupFile } from '../domain/backup'
 import { generateDay, type PrefsInput } from '../domain/generator'
 import { buildRun, completeCurrent, resultsOf, setWeight as setRunWeight, skipCurrent, wasTooLight } from '../domain/guided'
+import { applySwaps, easyWeekOffer, isEasyWeek, proposeSwaps, swapDue, type SwapOffer } from '../domain/variety'
 import { customEquipmentId, exerciseById, isWeighted, setCustomExercises } from '../domain/exercises'
-import { lastWeight } from '../domain/weights'
+import { easyWeight, lastWeight } from '../domain/weights'
 import { latestPlan, nextPlanDay } from '../domain/plan'
 import { applySuggestion, suggestProgression, type Suggestion } from '../domain/progression'
 import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, latestCustomExercises, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
-import type { ActiveTimer, CustomExercise, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
+import type { ActiveTimer, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
 
@@ -49,6 +50,11 @@ export interface AppState {
   nextDay: PlanDay | null
   /** Progression suggestions keyed by plan day id. */
   suggestions: Record<string, Suggestion>
+  /** Keeping workouts fresh: what is on offer now, and whether this is an easy week. */
+  variety: { easyWeek: boolean; easyOffer: boolean; swapOffer: SwapOffer | null }
+  /** Accept (`yes`) or decline an offered easy week or set of swaps. */
+  answerEasyWeek(yes: boolean): Promise<void>
+  answerSwaps(yes: boolean): Promise<void>
   /** The goal's minutes/days no longer match the plan it was built for. */
   planStale: boolean
   /** The workout that just finished, for the completion screen. */
@@ -165,15 +171,22 @@ export function useApp(repoOverride?: Repository): AppState {
   const planStale =
     !!plan && !!latestGoal &&
     (plan.basis.minutes !== latestGoal.minutesPerWorkout || plan.basis.daysPerWeek !== latestGoal.plannedWeekdays.length)
+  const easyWeek = useMemo(() => isEasyWeek(plans, today), [plans, today])
   const suggestions = useMemo(() => {
     const out: Record<string, Suggestion> = {}
-    if (!plan) return out
+    if (!plan || easyWeek) return out // no level-ups in an easy week
     for (const d of plan.days) {
-      const sg = suggestProgression(d, preferences?.level ?? 'intermediate', sessions, details)
+      const sg = suggestProgression(d, preferences?.level ?? 'intermediate', sessions, details, preferences ?? undefined)
       if (sg) out[d.id] = sg
     }
     return out
-  }, [plan, preferences, sessions, details])
+  }, [plan, preferences, sessions, details, easyWeek])
+  const variety = useMemo(() => {
+    const easyOffer = !easyWeek && !!plan && easyWeekOffer(plans, sessions, today)
+    const swapOffer =
+      !easyWeek && !easyOffer && plan && preferences && swapDue(plans, sessions, now) ? proposeSwaps(plan, preferences, sessions, details, now) : null
+    return { easyWeek, easyOffer, swapOffer }
+  }, [easyWeek, plan, plans, sessions, details, preferences, today, now])
 
   const meta = useCallback(
     (p: Profile) => ({ id: uuid(), userId: p.userId, deviceId: p.deviceId, createdAt: new Date().toISOString() }),
@@ -181,9 +194,9 @@ export function useApp(repoOverride?: Repository): AppState {
   )
 
   const addPlan = useCallback(
-    async (days: PlanDay[], source: PlanVersion['source'], basis: PlanVersion['basis'], from?: Pick<PlanVersion, 'splitId' | 'splitName'>) => {
+    async (days: PlanDay[], source: PlanVersion['source'], basis: PlanVersion['basis'], from?: Pick<PlanVersion, 'splitId' | 'splitName'>, event?: VarietyEvent) => {
       if (!profile) return
-      const v: PlanVersion = { ...meta(profile), days, basis, source, ...(from?.splitId ? { splitId: from.splitId, splitName: from.splitName } : {}) }
+      const v: PlanVersion = { ...meta(profile), days, basis, source, ...(from?.splitId ? { splitId: from.splitId, splitName: from.splitName } : {}), ...(event ? { variety: event } : {}) }
       await repo.addPlan(v)
       setPlans((prev) => [...prev, v])
     },
@@ -351,6 +364,24 @@ export function useApp(repoOverride?: Repository): AppState {
     [plan, addPlan],
   )
 
+  const answerEasyWeek = useCallback(
+    async (yes: boolean) => {
+      if (!plan) return
+      const weekStart = weekStartOf(today)
+      await addPlan(plan.days, 'varied', plan.basis, plan, { kind: yes ? 'easy_week' : 'easy_skipped', weekStart })
+    },
+    [plan, today, addPlan],
+  )
+
+  const answerSwaps = useCallback(
+    async (yes: boolean) => {
+      if (!plan) return
+      const offer = variety.swapOffer
+      await addPlan(yes && offer ? applySwaps(plan.days, offer) : plan.days, 'varied', plan.basis, plan, { kind: yes ? 'swap' : 'swap_skipped' })
+    },
+    [plan, variety.swapOffer, addPlan],
+  )
+
   const addGoal = useCallback(
     async (p: Profile, weekdays: Weekday[], minutes: number, effectiveFrom: string) => {
       const g: GoalVersion = {
@@ -402,14 +433,14 @@ export function useApp(repoOverride?: Repository): AppState {
         for (const p of day.exercises) {
           if (!isWeighted(exerciseById(p.exerciseId))) continue
           const last = lastWeight(p.exerciseId, sessions, details)
-          if (last && last.unit === unit) startWeights[p.exerciseId] = last.weight
+          if (last && last.unit === unit) startWeights[p.exerciseId] = easyWeek ? easyWeight(last.weight, unit) : last.weight
         }
-        t = { ...t, guided: buildRun(plan, day, startWeights) }
+        t = { ...t, guided: buildRun(plan, day, startWeights, easyWeek) }
       }
       await repo.setActiveTimer(t)
       setTimer(t)
     },
-    [evaluation.goal, timer, repo, plan, nextDay, preferences, sessions, details],
+    [evaluation.goal, timer, repo, plan, nextDay, preferences, sessions, details, easyWeek],
   )
 
   const updateRun = useCallback(
@@ -476,6 +507,7 @@ export function useApp(repoOverride?: Repository): AppState {
               focus: run.focus,
               exercises: resultsOf(run, preferences?.weightUnit ?? 'lb'),
               tooLight: done && wasTooLight(run),
+              ...(run.easy ? { easy: true } : {}),
             }
             await repo.saveSessionDetail(detail)
             setDetails((prev) => [...prev, detail!])
@@ -523,7 +555,7 @@ export function useApp(repoOverride?: Repository): AppState {
 
   return {
     loading, loadError, profile, goals, sessions, timer, today, evaluation, pendingGoal,
-    preferences, plan, details, nextDay, suggestions, planStale, lastResult,
+    preferences, plan, details, nextDay, suggestions, variety, answerEasyWeek, answerSwaps, planStale, lastResult,
     clearLastResult: () => setLastResult(null),
     exportBackup, importBackup,
     customExercises, addCustomExercise, deleteCustomExercise,

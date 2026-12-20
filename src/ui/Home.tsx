@@ -67,7 +67,7 @@ export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): v
       </button>
       {app.nextDay ? (
         <button className="link center-block" onClick={onOpenPlan}>
-          {FOCUS_LABEL[app.nextDay.focus]} day · {app.nextDay.exercises.length} exercises ›{app.suggestions[app.nextDay.id] ? ' · level up ready' : ''}
+          {FOCUS_LABEL[app.nextDay.focus]} day · {app.nextDay.exercises.length} exercises ›{app.suggestions[app.nextDay.id] ? ' · level up ready' : app.variety.easyOffer || app.variety.swapOffer ? ' · something new ready' : app.variety.easyWeek ? ' · easy week' : ''}
         </button>
       ) : (
         <button className="link center-block" onClick={onOpenPlan}>Set up your workout plan ›</button>

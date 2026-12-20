@@ -7,6 +7,8 @@ import { coverageCheck, focusSources } from '../domain/splits'
 import { SplitPicker } from './SplitPicker'
 import { PrefsForm } from './PrefsForm'
 import { ExerciseForm } from './ExerciseForm'
+import { VarietyCard } from './VarietyCard'
+import { describeChange } from '../domain/progression'
 
 export const target = (p: { sets: number; reps: number }, ex?: Exercise) =>
   `${p.sets} × ${p.reps}${ex?.unit === 'seconds' ? ' sec' : ''}`
@@ -163,6 +165,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
           <div className="row"><button className="btn primary" onClick={() => void app.regeneratePlan()}>Update plan</button></div>
         </div>
       )}
+      <VarietyCard app={app} />
       <button className="btn" onClick={onTimerOnly} disabled={!!app.timer}>Just run the timer (no exercises)</button>
       <div className="card rotation">
         <span className="eyebrow">Your rotation</span>
@@ -201,7 +204,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
                 {sg && (
                   <div className="suggest">
                     <b>{sg.reason === 'tooLight' ? 'That felt light.' : 'You\'re crushing this.'} Level up?</b>
-                    <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{c.name}: {c.from.sets}×{c.from.reps} → {c.to.sets}×{c.to.reps}</li>)}</ul>
+                    <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{describeChange(c)}</li>)}</ul>
                     <button className="btn primary" onClick={() => void app.acceptSuggestion(sg)}>Make it harder</button>
                   </div>
                 )}
