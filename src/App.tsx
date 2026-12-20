@@ -5,6 +5,7 @@ import { useMilestoneQueue } from './state/useMilestones'
 import { RestoreButton } from './ui/Backup'
 import { Celebration } from './ui/Celebration'
 import { Goals } from './ui/Goals'
+import { Intro } from './ui/Intro'
 import { Home } from './ui/Home'
 import { Me } from './ui/Me'
 import { PlanScreen } from './ui/PlanScreen'
@@ -21,6 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'me', label: 'Me' },
 ]
 const SKIP_KEY = 'streak.planSkipped'
+const INTRO_KEY = 'streak.introSeen'
 
 export default function App() {
   const app = useApp()
@@ -30,6 +32,15 @@ export default function App() {
   const [planSkipped, setPlanSkipped] = useState(() => {
     try { return localStorage.getItem(SKIP_KEY) === '1' } catch { return false }
   })
+  const [introSeen, setIntroSeen] = useState(() => {
+    try { return localStorage.getItem(INTRO_KEY) === '1' } catch { return false }
+  })
+  const [replayIntro, setReplayIntro] = useState(false)
+  const finishIntro = () => {
+    try { localStorage.setItem(INTRO_KEY, '1') } catch { /* ignore */ }
+    setIntroSeen(true)
+    setReplayIntro(false)
+  }
   const ev = app.evaluation
   const { pending, markSeen } = useMilestoneQueue(ev.milestones, !app.loading && ev.hasGoal)
 
@@ -44,6 +55,7 @@ export default function App() {
   if (app.loading) return <div className="app"><p className="muted center">Loading…</p></div>
 
   if (!app.profile || app.goals.length === 0) {
+    if (!introSeen) return <Intro last="Set my goal" onDone={finishIntro} />
     return (
       <div className="app">
         <header><h1>Streak</h1></header>
@@ -110,7 +122,7 @@ export default function App() {
         {tab === 'home' && <Home app={app} onStart={() => start(false)} onOpenPlan={() => setTab('workouts')} />}
         {tab === 'goals' && <Goals app={app} />}
         {tab === 'workouts' && <PlanScreen app={app} onTimerOnly={() => start(true)} onStartDay={(id) => start(false, id)} />}
-        {tab === 'me' && <Me app={app} />}
+        {tab === 'me' && <Me app={app} onShowIntro={() => setReplayIntro(true)} />}
       </main>
       <nav>
         {TABS.map((t) => (
@@ -120,6 +132,7 @@ export default function App() {
       {readyDay && !timerOpen && (
         <ReadyScreen day={readyDay} minutes={ev.goal?.minutesPerWorkout ?? 20} easy={app.variety.easyWeek} onStart={() => void begin(false, readyDay.id)} onBack={() => setReady(null)} />
       )}
+      {replayIntro && <Intro last="Done" onDone={finishIntro} />}
       {timerOpen && !showCompletion && <TimerScreen app={app} onClose={() => setShowTimer(false)} />}
       {showCompletion && <CompletionScreen app={app} onClose={() => setShowTimer(false)} />}
       {celebrating && first && (

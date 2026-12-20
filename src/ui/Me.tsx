@@ -5,7 +5,7 @@ import { BackupCard } from './Backup'
 import { History } from './History'
 import { GoalForm } from './Setup'
 
-export function Me({ app }: { app: AppState }) {
+export function Me({ app, onShowIntro }: { app: AppState; onShowIntro?(): void }) {
   const [editing, setEditing] = useState(false)
   const goal = app.pendingGoal ?? app.evaluation.goal
   if (!goal) return null
@@ -39,6 +39,7 @@ export function Me({ app }: { app: AppState }) {
         )}
       </section>
       <History app={app} />
+      {onShowIntro && <button className="btn" onClick={onShowIntro}>How it works</button>}
       <BackupCard app={app} />
     </div>
   )

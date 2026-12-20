@@ -209,6 +209,8 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
   const doneCount = planned.filter((x) => x.status === 'done').length
   const sg = detail?.planDayId && !detail.easy ? app.suggestions[detail.planDayId] : undefined
   const [applied, setApplied] = useState(false)
+  const weekly = ev.goal?.plannedWeekdays.length ?? 0
+  const firstWorkout = app.sessions.filter((x) => x.completed).length === 1
 
   return (
     <div className="overlay">
@@ -232,6 +234,16 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
               <button className="btn ghost" onClick={() => setApplied(true)}>Not now</button>
               <button className="btn primary" onClick={() => { void app.acceptSuggestion(sg); setApplied(true) }}>Make it harder</button>
             </div>
+          </div>
+        )}
+        {firstWorkout && (
+          <div className="card suggest tip">
+            <b>Your first workout is done!</b>
+            <ul>
+              <li>XP builds your level. You earned {earned}.</li>
+              <li>Your streak counts workout days.</li>
+              <li>Hit your weekly number ({weekly} {weekly === 1 ? 'workout' : 'workouts'}) to finish a Week. Each missed one costs a heart. Rest days are free.</li>
+            </ul>
           </div>
         )}
         <button className="btn primary big" onClick={() => { app.clearLastResult(); onClose() }}>Continue</button>
