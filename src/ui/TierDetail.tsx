@@ -1,5 +1,5 @@
 import { formatShort } from '../domain/dates'
-import { DEFAULT_TIERS, type TierId } from '../domain/config'
+import type { TierId } from '../domain/config'
 import { livesLeft, projectedFinish, tierBlocks } from '../domain/tierView'
 import type { AppState } from '../state/useApp'
 import { TIER_COLOR } from './Flame'
@@ -28,7 +28,6 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
   const blocks = tierBlocks(ev, id)
   const { left, total } = livesLeft(ev, id)
   const finish = projectedFinish(ev, id)
-  const cw = ev.currentWeek
   const big = blocks.length <= 13
   const label = id === 'week' ? 'Week' : t.label
 
@@ -49,7 +48,6 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
             </div>
           ))}
         </div>
-        <p className="hint legend">✓ clean week · −n lives lost · • this week · empty = still to come</p>
 
         <div className="detail-grid">
           <div><small className="muted">Lives left</small><div><Hearts left={left} total={total} risk={t.atRisk} /></div></div>
@@ -61,17 +59,11 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
         {t.atRisk ? (
           <p className="note bad">This week costs a life here.</p>
         ) : finish ? (
-          <p className="note">On track to finish by <b>{formatShort(finish)}</b> if every remaining week hits your goal.</p>
+          <p className="note">Finishes <b>{formatShort(finish)}</b> if you hit every week.</p>
         ) : null}
 
-        <p className="hint">While this round lasts, every workout earns +{DEFAULT_TIERS.find((x) => x.id === id)?.xpBonus.toFixed(1)}× XP. You're earning {ev.xpMultiplier.toFixed(1)}× in total right now.</p>
 
-        {id !== 'week' && (
-          <p className="hint">
-            Each workout short of your weekly goal costs 1 life. Rest days cost nothing. At 0 lives this round restarts, but what you've finished stays yours.
-            {cw && cw.stillNeeded > 0 && left > 0 ? ` Skipping what's left this week would leave you ${Math.max(0, left - cw.stillNeeded)} here.` : ''}
-          </p>
-        )}
+        {id !== 'week' && <p className="hint">A week short of your goal costs 1 life per missing workout. Rest days are free.</p>}
       </div>
     </div>
   )

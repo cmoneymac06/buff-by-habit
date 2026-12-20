@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { TierId } from '../domain/config'
 import { addDays, WEEKDAY_LETTER } from '../domain/dates'
 import { FOCUS_LABEL } from '../domain/exercises'
-import { homeAlert } from '../domain/tierView'
+import { homeAlert, neededRestDays } from '../domain/tierView'
 import type { Weekday } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { Flame } from './Flame'
@@ -21,6 +21,7 @@ export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): v
   const spare = cw.remainingDays - cw.stillNeeded
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(cw.weekStart, i))
   const alert = homeAlert(ev)
+  const needed = neededRestDays(cw, goal.plannedWeekdays, today)
 
   let status: string
   if (broken) status = 'Streak broken this week.'
@@ -50,7 +51,7 @@ export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): v
         <div className="dots">
           {weekDays.map((d, i) => {
             const done = cw.daysDone.includes(d)
-            const planned = goal.plannedWeekdays.includes(i as Weekday)
+            const planned = goal.plannedWeekdays.includes(i as Weekday) || needed.has(d)
             const cls = `dot ${done ? 'done' : planned ? 'plan' : 'rest'} ${d === today ? 'today' : ''}`
             return (
               <div key={d} className={cls} aria-label={`${WEEKDAY_LETTER[i]}: ${done ? 'done' : planned ? 'workout day' : 'rest day'}`}>

@@ -9,6 +9,7 @@ import { Home } from './ui/Home'
 import { Me } from './ui/Me'
 import { PlanScreen } from './ui/PlanScreen'
 import { PrefsForm } from './ui/PrefsForm'
+import { ReadyScreen } from './ui/Ready'
 import { GoalForm } from './ui/Setup'
 import { CompletionScreen, TimerScreen } from './ui/Timer'
 
@@ -25,6 +26,7 @@ export default function App() {
   const app = useApp()
   const [tab, setTab] = useState<Tab>('home')
   const [showTimer, setShowTimer] = useState(false)
+  const [ready, setReady] = useState<{ dayId?: string } | null>(null)
   const [planSkipped, setPlanSkipped] = useState(() => {
     try { return localStorage.getItem(SKIP_KEY) === '1' } catch { return false }
   })
@@ -77,10 +79,18 @@ export default function App() {
 
   const timerOpen = showTimer || !!app.timer
   const level = levelInfo(ev.xp)
-  const start = async (timerOnly: boolean, dayId?: string) => {
+  const begin = async (timerOnly: boolean, dayId?: string) => {
+    setReady(null)
     await app.startWorkout({ timerOnly, dayId })
     setShowTimer(true)
   }
+  // A workout with exercises gets a "get ready" screen first. The clock starts on Start.
+  const start = async (timerOnly: boolean, dayId?: string) => {
+    const day = (dayId && app.plan?.days.find((d) => d.id === dayId)) || app.nextDay
+    if (timerOnly || !day) return begin(timerOnly, dayId)
+    setReady({ dayId: day.id })
+  }
+  const readyDay = ready ? app.plan?.days.find((d) => d.id === ready.dayId) : undefined
 
   // Overlays, in priority order: the workout, its result, then milestone celebrations.
   const showCompletion = !!app.lastResult
@@ -107,6 +117,9 @@ export default function App() {
           <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </nav>
+      {readyDay && !timerOpen && (
+        <ReadyScreen day={readyDay} minutes={ev.goal?.minutesPerWorkout ?? 20} easy={app.variety.easyWeek} onStart={() => void begin(false, readyDay.id)} onBack={() => setReady(null)} />
+      )}
       {timerOpen && !showCompletion && <TimerScreen app={app} onClose={() => setShowTimer(false)} />}
       {showCompletion && <CompletionScreen app={app} onClose={() => setShowTimer(false)} />}
       {celebrating && first && (

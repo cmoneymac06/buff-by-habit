@@ -23,6 +23,10 @@ export function Goals({ app }: { app: AppState }) {
         <p className="hint">{(level.xpForNext - level.xpIntoLevel).toLocaleString()} XP to level {level.level + 1}</p>
       </section>
 
+      {ev.milestones.length === 0 && (
+        <p className="hint" style={{ margin: '0 4px' }}>Hit your weekly number to finish a Week. Keep it going for a Month, a Quarter, a Year. Hearts are lives: each missed workout costs one.</p>
+      )}
+
       {ev.tiers.map((t) => {
         const { left, total } = livesLeft(ev, t.id)
         const progress = t.id === 'week' && cw ? cw.daysDone.length / cw.quota : t.progress

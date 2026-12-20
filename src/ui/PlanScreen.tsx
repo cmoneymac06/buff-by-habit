@@ -185,7 +185,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
           <section key={d.id} className={isNext ? 'card next' : 'card'}>
             <div className="week-head">
               <h3>{i + 1}. {FOCUS_LABEL[d.focus]}</h3>
-              {isNext ? <span className="badge">Next up</span> : <span className="muted">~{Math.round(estimateDaySeconds(d.exercises, d.style) / 60)} min</span>}
+              {isNext && <span className="badge">Next up</span>}
             </div>
             {editing !== d.id && (
               <p className="hint" style={{ margin: '0 0 6px' }}>

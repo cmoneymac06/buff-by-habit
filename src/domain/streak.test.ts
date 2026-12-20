@@ -273,7 +273,7 @@ describe('milestones', () => {
   })
 })
 
-import { homeAlert, livesLeft, projectedFinish, tierBlocks } from './tierView'
+import { homeAlert, livesLeft, neededRestDays, projectedFinish, tierBlocks } from './tierView'
 
 describe('tier view', () => {
   const ev2 = () => evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 4]), today: addDays(MON, 14) }) // week 3 just started
@@ -391,5 +391,26 @@ describe('backup', () => {
     const b = base()
     b.sessions[0].userId = 'someone-else'
     expect(() => parseBackup(JSON.stringify(b))).toThrow(/damaged/)
+  })
+})
+
+describe('week dots', () => {
+  it('turns upcoming rest days into workout days when too few planned days are left', () => {
+    // Started Friday on a Mon-Fri plan; it is Saturday and nothing is done: 1 workout owed, no planned day left.
+    const fri = addDays(MON, 4), sat = addDays(MON, 5)
+    const ev = evaluate({ goals: [goal(fri)], sessions: [], today: sat })
+    const cw = ev.currentWeek!
+    expect(cw.stillNeeded).toBe(1)
+    expect([...neededRestDays(cw, WEEKDAYS5, sat)]).toEqual([sat])
+  })
+  it('leaves rest days alone when the planned days still cover what is needed', () => {
+    const ev = evaluate({ goals: [goal(MON)], sessions: week(MON, 2), today: addDays(MON, 2) })
+    expect(neededRestDays(ev.currentWeek!, WEEKDAYS5, addDays(MON, 2)).size).toBe(0)
+  })
+  it('only counts days from today on', () => {
+    // Done Mon-Wed, Thursday today: 2 owed (Thu, Fri planned): no rest days needed. Skip Thu and Fri: needs Sat and Sun.
+    const sun = addDays(MON, 6)
+    const ev = evaluate({ goals: [goal(MON)], sessions: week(MON, 3), today: sun })
+    expect([...neededRestDays(ev.currentWeek!, WEEKDAYS5, sun)]).toEqual([sun])
   })
 })

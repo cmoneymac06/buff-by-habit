@@ -1,7 +1,7 @@
 import { addDays } from './dates'
 import type { TierId } from './config'
 import type { Evaluation } from './streak'
-import type { DateKey } from './types'
+import type { DateKey, Weekday } from './types'
 
 export type BlockState = 'clean' | 'missed' | 'current' | 'future'
 
@@ -105,4 +105,21 @@ export function homeAlert(ev: Evaluation): HomeAlert | null {
     }
   }
   return null
+}
+
+/**
+ * Upcoming days that are rest days in the plan but will have to be workout days,
+ * because fewer planned days are left than workouts still needed (a late start,
+ * or planned days already missed). Earliest first. Keeps the week dots honest.
+ */
+export function neededRestDays(
+  week: { weekStart: DateKey; daysDone: readonly DateKey[]; stillNeeded: number },
+  planned: readonly Weekday[],
+  today: DateKey,
+): Set<DateKey> {
+  const upcoming = Array.from({ length: 7 }, (_, i) => ({ i: i as Weekday, d: addDays(week.weekStart, i) }))
+    .filter(({ d }) => d >= today && !week.daysDone.includes(d))
+  const plannedLeft = upcoming.filter(({ i }) => planned.includes(i)).length
+  const extra = Math.max(0, week.stillNeeded - plannedLeft)
+  return new Set(upcoming.filter(({ i }) => !planned.includes(i)).slice(0, extra).map(({ d }) => d))
 }
