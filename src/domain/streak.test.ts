@@ -314,6 +314,16 @@ describe('home alert', () => {
     expect(a.text).toContain('2 lives')
   })
 
+  it('shows the count behind a lost life, and rest days cost nothing', () => {
+    // 5-day goal, Sunday, 3 done earlier in the week and nothing today: 2 short with 1 day left.
+    const ev = evaluate({ goals: [goal(MON)], sessions: week(MON, 3), today: addDays(MON, 6) })
+    const a = homeAlert(ev)!
+    expect(a.text).toBe('3 of 5 workouts, 1 day left. This week costs 1 life.')
+    // Same week with the 5th planned day done: nothing to warn about, whatever the rest days did.
+    const ok = evaluate({ goals: [goal(MON)], sessions: week(MON, 5), today: addDays(MON, 6) })
+    expect(homeAlert(ok)).toBeNull()
+  })
+
   it('names the goals that will restart', () => {
     const ev = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 5) }) // Saturday, nothing done: 3 misses locked
     const a = homeAlert(ev)!

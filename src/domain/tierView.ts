@@ -83,12 +83,15 @@ export function homeAlert(ev: Evaluation): HomeAlert | null {
   const long = ev.tiers.filter((t) => LONG.includes(t.id))
 
   if (cw.lockedMisses > 0) {
+    const days = cw.remainingDays
+    // The numbers say why: workouts done of the weekly number, and the days left to fix it.
+    const count = `${cw.daysDone.length} of ${cw.quota} workouts${days > 0 ? `, ${days} ${days === 1 ? 'day' : 'days'} left` : ''}.`
     const resets = long.filter((t) => t.atRisk)
     if (resets.length) {
-      return { kind: 'danger', tier: resets[0].id, text: `Your ${list(resets.map((t) => NAME[t.id]))} will restart. Your longer goals keep going.` }
+      return { kind: 'danger', tier: resets[0].id, text: `${count} Your ${list(resets.map((t) => NAME[t.id]))} will restart.` }
     }
     const n = cw.lockedMisses
-    return { kind: 'danger', tier: 'month', text: `This week costs you ${n} ${n === 1 ? 'life' : 'lives'} on your Month, Quarter and Year.` }
+    return { kind: 'danger', tier: 'month', text: `${count} This week costs ${n} ${n === 1 ? 'life' : 'lives'}.` }
   }
 
   const last = long.find((t) => livesLeft(ev, t.id).left === 1 && t.resetAtMisses > 1)

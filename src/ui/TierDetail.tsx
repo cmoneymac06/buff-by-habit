@@ -59,7 +59,7 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
         </div>
 
         {t.atRisk ? (
-          <p className="note bad">This week already costs you here. Finish the week to keep the rest alive.</p>
+          <p className="note bad">This week costs a life here.</p>
         ) : finish ? (
           <p className="note">On track to finish by <b>{formatShort(finish)}</b> if every remaining week hits your goal.</p>
         ) : null}
@@ -68,7 +68,7 @@ export function TierDetail({ app, id, onClose }: { app: AppState; id: TierId; on
 
         {id !== 'week' && (
           <p className="hint">
-            Each missed workout in a week costs 1 life. At 0 lives this round restarts, but what you've already finished stays yours.
+            Each workout short of your weekly goal costs 1 life. Rest days cost nothing. At 0 lives this round restarts, but what you've finished stays yours.
             {cw && cw.stillNeeded > 0 && left > 0 ? ` Skipping what's left this week would leave you ${Math.max(0, left - cw.stillNeeded)} here.` : ''}
           </p>
         )}
