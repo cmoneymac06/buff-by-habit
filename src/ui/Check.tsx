@@ -77,7 +77,7 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
   if (!timer || !run) return null
   const steps = run.moves.length + 2
   const stepNo = run.phase === 'warmup' ? 1 : run.phase === 'cooldown' ? steps : run.index + 2
-  const stepSize = move?.unit === 'seconds' ? [1, 5] : [1, 5]
+  const stepSize = move?.unit === 'seconds' ? [5, 10] : [1, 5]
   const nextMove = run.phase === 'rest' ? run.moves[run.index + 1] : undefined
 
   return (
@@ -103,7 +103,7 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
             <div className="streak-num" style={{ fontSize: 84 }} aria-live="polite">{value}</div>
             <p className="muted">{unitLabel(move.unit)}</p>
             <div className="row" style={{ marginTop: 0 }}>
-              <button className="btn" aria-label="Minus one" onClick={() => setValue((v) => Math.max(0, v - 1))}>−1</button>
+              <button className="btn" aria-label={`Minus ${stepSize[0]}`} onClick={() => setValue((v) => Math.max(0, v - stepSize[0]))}>−{stepSize[0]}</button>
               <button className="btn" onClick={() => setValue((v) => v + stepSize[0])}>+{stepSize[0]}</button>
               <button className="btn" onClick={() => setValue((v) => v + stepSize[1])}>+{stepSize[1]}</button>
             </div>
