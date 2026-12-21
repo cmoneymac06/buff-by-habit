@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MAX_WORKOUT_MINUTES, MIN_WORKOUT_MINUTES } from '../domain/config'
 import { WEEKDAY_SHORT } from '../domain/dates'
 import type { Weekday } from '../domain/types'
 
@@ -16,7 +17,7 @@ export function GoalForm({ title, intro, submitLabel, initialDays = [0, 1, 2, 3,
   const [days, setDays] = useState<Weekday[]>(initialDays)
   const [minutes, setMinutes] = useState(initialMinutes)
   const toggle = (d: Weekday) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))
-  const valid = days.length >= 1 && minutes >= 1 && minutes <= 180
+  const valid = days.length >= 1 && minutes >= MIN_WORKOUT_MINUTES && minutes <= MAX_WORKOUT_MINUTES
 
   return (
     <div className="card form">
@@ -43,18 +44,19 @@ export function GoalForm({ title, intro, submitLabel, initialDays = [0, 1, 2, 3,
 
       <label className="label" htmlFor="minutes">Minutes per workout</label>
       <div className="stepper">
-        <button type="button" onClick={() => setMinutes((m) => Math.max(1, m - 5))} aria-label="Less time">−</button>
+        <button type="button" onClick={() => setMinutes((m) => Math.max(MIN_WORKOUT_MINUTES, m - 5))} aria-label="Less time">−</button>
         <input
           id="minutes"
           type="number"
           inputMode="numeric"
           value={minutes}
-          min={1}
-          max={180}
+          min={MIN_WORKOUT_MINUTES}
+          max={MAX_WORKOUT_MINUTES}
           onChange={(e) => setMinutes(Number(e.target.value))}
         />
-        <button type="button" onClick={() => setMinutes((m) => Math.min(180, m + 5))} aria-label="More time">+</button>
+        <button type="button" onClick={() => setMinutes((m) => Math.min(MAX_WORKOUT_MINUTES, m + 5))} aria-label="More time">+</button>
       </div>
+      {minutes < MIN_WORKOUT_MINUTES && <p className="hint bad">Workouts are at least {MIN_WORKOUT_MINUTES} minutes.</p>}
 
       <div className="row">
         {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}

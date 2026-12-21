@@ -34,3 +34,7 @@ export const MAX_PAUSE_MS = 5 * 60 * 1000
 export const CHECK_INTERVAL_DAYS = 28
 /** Rest between two max tests. */
 export const CHECK_REST_SECONDS = 120
+
+/** Shortest workout a goal may use. */
+export const MIN_WORKOUT_MINUTES = 10
+export const MAX_WORKOUT_MINUTES = 180

@@ -6,7 +6,7 @@ import { formatShort } from '../domain/dates'
 import { formatClock, isComplete } from '../domain/timer'
 import type { CheckResult } from '../domain/types'
 import type { AppState } from '../state/useApp'
-import { celebrate, useWakeLock } from './feedback'
+import { askNotifyPermission, celebrate, useDoneAlert, useWakeLock } from './feedback'
 
 const unitLabel = (u: 'reps' | 'seconds') => (u === 'seconds' ? 'sec' : 'reps')
 const weeks = CHECK_INTERVAL_DAYS / 7
@@ -37,7 +37,7 @@ export function CheckStart({ app, onClose }: { app: AppState; onClose(): void })
         <p className="hint">Skip this if you're sore, sick or in pain. Stop any time something hurts. Stop a move when your form breaks, not when you collapse.</p>
         <div className="row">
           <button className="btn ghost" onClick={onClose}>Not now</button>
-          <button className="btn primary" disabled={picked.length < 2} onClick={() => void app.startCheck(picked).then(onClose)}>Start test</button>
+          <button className="btn primary" disabled={picked.length < 2} onClick={() => { askNotifyPermission(); void app.startCheck(picked).then(onClose) }}>Start test</button>
         </div>
       </div>
     </div>
@@ -56,6 +56,7 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
   const prev = move ? previousValue(app.checkResults, move.exerciseId) : null
 
   useWakeLock(!!timer)
+  useDoneAlert(timer)
   useEffect(() => {
     if (!timer) return
     const id = setInterval(() => setNow(Date.now()), 250)

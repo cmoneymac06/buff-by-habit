@@ -4,6 +4,7 @@ import { useApp } from './state/useApp'
 import { useMilestoneQueue } from './state/useMilestones'
 import { RestoreButton } from './ui/Backup'
 import { CheckScreen, CheckStart } from './ui/Check'
+import { askNotifyPermission } from './ui/feedback'
 import { Celebration } from './ui/Celebration'
 import { Goals } from './ui/Goals'
 import { Intro } from './ui/Intro'
@@ -95,6 +96,7 @@ export default function App() {
   const level = levelInfo(ev.xp)
   const begin = async (timerOnly: boolean, dayId?: string) => {
     setReady(null)
+    askNotifyPermission()
     await app.startWorkout({ timerOnly, dayId })
     setShowTimer(true)
   }

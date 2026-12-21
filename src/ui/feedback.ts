@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { remainingSeconds } from '../domain/timer'
+import type { ActiveTimer } from '../domain/types'
 
 /** Keeps the screen on while `active`. Silently does nothing if unsupported. */
 export function useWakeLock(active: boolean) {
@@ -71,4 +73,34 @@ export function fanfare(power: number) {
   } catch {
     /* ignore */
   }
+}
+
+/** Asks once (from a tap on Start) to show an alert when the workout ends while the app is in the background. */
+export function askNotifyPermission() {
+  try {
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+  } catch {
+    /* ignore */
+  }
+}
+
+async function notifyDone() {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return
+    const reg = await navigator.serviceWorker?.getRegistration()
+    const opts = { body: 'Open Streak to log it and keep your streak.', tag: 'streak-done', icon: 'icon-192.png' }
+    if (reg) await reg.showNotification('Workout done!', opts)
+    else new Notification('Workout done!', opts)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** While a timer runs (not paused), alerts when it ends if the app is in the background. Best effort: phones may pause background pages. */
+export function useDoneAlert(timer: ActiveTimer | null) {
+  useEffect(() => {
+    if (!timer || timer.pausedAtMs !== null) return
+    const id = setTimeout(() => void notifyDone(), remainingSeconds(timer, Date.now()) * 1000)
+    return () => clearTimeout(id)
+  }, [timer])
 }

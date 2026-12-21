@@ -8,7 +8,7 @@ import { elapsedSeconds, formatClock, isComplete, isPaused, pauseRemainingMs, re
 import type { GuidedItem } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { CheckResults } from './Check'
-import { celebrate, useWakeLock } from './feedback'
+import { celebrate, useDoneAlert, useWakeLock } from './feedback'
 import { Flame } from './Flame'
 import { target } from './PlanScreen'
 
@@ -107,6 +107,7 @@ export function TimerScreen({ app, onClose }: { app: AppState; onClose(): void }
   const [confirmEnd, setConfirmEnd] = useState(false)
 
   useWakeLock(!!timer)
+  useDoneAlert(timer)
 
   useEffect(() => {
     if (!timer) return

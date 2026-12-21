@@ -26,6 +26,21 @@ interface Props {
   onCancel?(): void
 }
 
+const EQUIPMENT_GROUPS: ReadonlyArray<{ label: string; ids: string[] }> = [
+  { label: 'Bars and bands', ids: ['pullup_bar', 'bands'] },
+  { label: 'Free weights', ids: ['dumbbells', 'barbell', 'kettlebell'] },
+  { label: 'Gym equipment', ids: ['bench', 'smith_machine', 'cables'] },
+]
+
+/** Every piece of equipment, sorted into groups. Ones the user added go under Other. */
+function equipmentGroups() {
+  const all = allEquipment()
+  const used = new Set(EQUIPMENT_GROUPS.flatMap((g) => g.ids))
+  const groups = EQUIPMENT_GROUPS.map((g) => ({ label: g.label, items: g.ids.filter((id) => all.includes(id)) }))
+  const other = all.filter((q) => !used.has(q))
+  return [...groups, ...(other.length ? [{ label: 'Other', items: other }] : [])].filter((g) => g.items.length)
+}
+
 export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip, onCancel }: Props) {
   const [equipment, setEquipment] = useState<Equipment[]>(initial?.equipment ?? [])
   const [level, setLevel] = useState<Level>(initial?.level ?? 'intermediate')
@@ -63,14 +78,22 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
       <p className="muted">{intro}</p>
 
       <span className="label">Equipment you have</span>
-      <div className="chips">
-        <span className="chip fixed">Bodyweight</span>
-        {allEquipment().map((q) => (
-          <button key={q} type="button" className={equipment.includes(q) ? 'chip on' : 'chip'} aria-pressed={equipment.includes(q)} onClick={() => setEquipment(toggle(equipment, q))}>
-            {equipmentLabel(q)}
-          </button>
-        ))}
-      </div>
+      <div className="chips"><span className="chip fixed">Bodyweight (always)</span></div>
+      {equipmentGroups().map((g) => (
+        <div key={g.label} className="equip-group">
+          <span className="sublabel">{g.label}</span>
+          <div className="chips">
+            {g.items.map((q) => (
+              <button key={q} type="button" className={equipment.includes(q) ? 'chip on' : 'chip'} aria-pressed={equipment.includes(q)} onClick={() => setEquipment(toggle(equipment, q))}>
+                {equipmentLabel(q)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {equipment.includes('bench') && !['dumbbells', 'barbell', 'smith_machine'].some((q) => equipment.includes(q)) && (
+        <p className="hint">A bench needs weights to use. Add dumbbells, a barbell or a Smith machine.</p>
+      )}
 
       <span className="label">Fitness level</span>
       <div className="levels">
