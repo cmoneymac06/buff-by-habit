@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { ActiveTimer, CustomExercise, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
+import type { ActiveTimer, CheckResult, CheckSetup, CustomExercise, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
 import type { Repository } from './repository'
 
 interface StreakDB extends DBSchema {
@@ -11,11 +11,13 @@ interface StreakDB extends DBSchema {
   plans: { key: string; value: PlanVersion; indexes: { byUser: string } }
   savedSplits: { key: string; value: SavedSplit; indexes: { byUser: string } }
   customExercises: { key: string; value: CustomExercise; indexes: { byUser: string } }
+  checkSetups: { key: string; value: CheckSetup; indexes: { byUser: string } }
+  checkResults: { key: string; value: CheckResult; indexes: { byUser: string } }
   activeTimer: { key: string; value: ActiveTimer & { key: 'active' } }
 }
 
 export const DB_NAME = 'streak-app'
-export const DB_VERSION = 4
+export const DB_VERSION = 5
 
 export function openStreakDb(name = DB_NAME): Promise<IDBPDatabase<StreakDB>> {
   return openDB<StreakDB>(name, DB_VERSION, {
@@ -37,6 +39,10 @@ export function openStreakDb(name = DB_NAME): Promise<IDBPDatabase<StreakDB>> {
       }
       if (oldVersion < 4) {
         db.createObjectStore('customExercises', { keyPath: 'id' }).createIndex('byUser', 'userId')
+      }
+      if (oldVersion < 5) {
+        db.createObjectStore('checkSetups', { keyPath: 'id' }).createIndex('byUser', 'userId')
+        db.createObjectStore('checkResults', { keyPath: 'id' }).createIndex('byUser', 'userId')
       }
     },
   })
@@ -107,6 +113,19 @@ export class IdbRepository implements Repository {
   }
   async addCustomExercise(x: CustomExercise) {
     await (await this.db).add('customExercises', x).catch(ignoreConstraint)
+  }
+
+  async listCheckSetups(userId: string) {
+    return (await this.db).getAllFromIndex('checkSetups', 'byUser', userId)
+  }
+  async addCheckSetup(s: CheckSetup) {
+    await (await this.db).add('checkSetups', s).catch(ignoreConstraint)
+  }
+  async listCheckResults(userId: string) {
+    return (await this.db).getAllFromIndex('checkResults', 'byUser', userId)
+  }
+  async addCheckResult(r: CheckResult) {
+    await (await this.db).add('checkResults', r).catch(ignoreConstraint)
   }
 
   async getActiveTimer() {

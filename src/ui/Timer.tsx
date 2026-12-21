@@ -7,6 +7,7 @@ import { currentIndex, progressOf } from '../domain/guided'
 import { elapsedSeconds, formatClock, isComplete, isPaused, pauseRemainingMs, remainingSeconds } from '../domain/timer'
 import type { GuidedItem } from '../domain/types'
 import type { AppState } from '../state/useApp'
+import { CheckResults } from './Check'
 import { celebrate, useWakeLock } from './feedback'
 import { Flame } from './Flame'
 import { target } from './PlanScreen'
@@ -207,6 +208,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
   const shown = useCountUp(from, to)
   const sg = detail?.planDayId && !detail.easy ? app.suggestions[detail.planDayId] : undefined
   const [applied, setApplied] = useState(false)
+  const checkRes = res ? app.checkResults.find((x) => x.sessionId === res.session.id) : undefined
   const cw = ev.currentWeek
   const weekly = ev.goal?.plannedWeekdays.length ?? 0
   const firstWorkout = app.sessions.filter((x) => x.completed).length === 1
@@ -222,6 +224,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
           This week {Array.from({ length: cw?.quota ?? weekly }, (_, i) => (i < (cw?.daysDone.length ?? 0) ? '●' : '○')).join(' ')}
         </p>
         {detail?.tooLight && !sg && <p className="muted">That plan was light, so bonus rounds filled the rest.</p>}
+        {checkRes && <CheckResults results={checkRes} all={app.checkResults} />}
         {sg && !applied && (
           <div className="card suggest">
             <b>Ready for more?</b>

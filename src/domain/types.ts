@@ -209,6 +209,30 @@ export interface GuidedRun {
   easy?: boolean
 }
 
+/** The moves a user chose for their fitness check. Versioned: the latest record wins. */
+export interface CheckSetup extends RecordMeta {
+  exerciseIds: string[]
+}
+
+/** One finished fitness check: the best clean count (reps or seconds) per move. Immutable. */
+export interface CheckResult extends RecordMeta {
+  /** The timer session this check ran in. */
+  sessionId: string
+  dateKey: DateKey
+  results: Array<{ exerciseId: string; name: string; unit: 'reps' | 'seconds'; value: number }>
+}
+
+/** Progress through a fitness check. Persisted with the timer. */
+export interface CheckRun {
+  phase: 'warmup' | 'test' | 'rest' | 'cooldown'
+  /** Which move the test or rest is for. */
+  index: number
+  moves: Array<{ exerciseId: string; name: string; unit: 'reps' | 'seconds' }>
+  values: number[]
+  /** Epoch ms when the current rest began. */
+  restStartedMs?: number
+}
+
 /** A timer in progress. Stored so it survives reloads and screen lock. */
 export interface ActiveTimer {
   sessionId: string
@@ -221,4 +245,6 @@ export interface ActiveTimer {
   pausedAtMs: number | null
   /** Present for guided workouts. */
   guided?: GuidedRun
+  /** Present for a fitness check. */
+  check?: CheckRun
 }

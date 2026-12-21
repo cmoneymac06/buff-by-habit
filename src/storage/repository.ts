@@ -1,4 +1,4 @@
-import type { ActiveTimer, CustomExercise, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
+import type { ActiveTimer, CheckResult, CheckSetup, CustomExercise, GoalVersion, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail } from '../domain/types'
 
 /**
  * Storage boundary. The app only talks to this interface, so a remote /
@@ -32,6 +32,12 @@ export interface Repository {
   /** Versioned, immutable: the latest per exerciseId wins (see currentCustomExercises). */
   listCustomExercises(userId: string): Promise<CustomExercise[]>
   addCustomExercise(x: CustomExercise): Promise<void>
+
+  /** Versioned, immutable: the latest by createdAt wins. */
+  listCheckSetups(userId: string): Promise<CheckSetup[]>
+  addCheckSetup(s: CheckSetup): Promise<void>
+  listCheckResults(userId: string): Promise<CheckResult[]>
+  addCheckResult(r: CheckResult): Promise<void>
 
   getActiveTimer(): Promise<ActiveTimer | null>
   setActiveTimer(t: ActiveTimer): Promise<void>

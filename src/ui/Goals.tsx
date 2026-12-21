@@ -4,9 +4,10 @@ import { livesLeft } from '../domain/tierView'
 import { levelInfo } from '../domain/xp'
 import type { AppState } from '../state/useApp'
 import { TIER_COLOR } from './Flame'
+import { CheckCard } from './Check'
 import { Hearts, TierDetail } from './TierDetail'
 
-export function Goals({ app }: { app: AppState }) {
+export function Goals({ app, onCheck }: { app: AppState; onCheck(): void }) {
   const [detail, setDetail] = useState<TierId | null>(null)
   const ev = app.evaluation
   const cw = ev.currentWeek
@@ -43,6 +44,8 @@ export function Goals({ app }: { app: AppState }) {
           </button>
         )
       })}
+
+      <CheckCard app={app} onStart={onCheck} />
 
       {detail && <TierDetail app={app} id={detail} onClose={() => setDetail(null)} />}
     </div>

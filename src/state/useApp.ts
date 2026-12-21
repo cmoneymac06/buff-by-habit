@@ -11,7 +11,8 @@ import { applySuggestion, suggestProgression, type Suggestion } from '../domain/
 import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, latestCustomExercises, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
-import type { ActiveTimer, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
+import * as chk from '../domain/check'
+import type { ActiveTimer, CheckResult, CheckSetup, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
 
@@ -95,6 +96,18 @@ export interface AppState {
   /** Ends the timer. `complete` saves a counted session; otherwise a partial. */
   finishTimer(complete: boolean): Promise<Session | null>
   discardTimer(): Promise<void>
+  /** Fitness check: past results, the moves to test, and whether one can start (first, ready, or locked). */
+  checkResults: CheckResult[]
+  checkMoves: string[]
+  checkStatus: chk.CheckStatus
+  /** Home should nudge the user to take a check now. */
+  checkPrompt: boolean
+  /** Starts a check with these moves. Does nothing while locked or while a timer runs. */
+  startCheck(exerciseIds: string[]): Promise<void>
+  checkBeginTests(): Promise<void>
+  /** Records the count for the current move. */
+  checkLog(value: number): Promise<void>
+  checkNextTest(): Promise<void>
 }
 
 export function useApp(repoOverride?: Repository): AppState {
@@ -110,6 +123,8 @@ export function useApp(repoOverride?: Repository): AppState {
   const [splitRecords, setSplitRecords] = useState<SavedSplit[]>([])
   const [customRecords, setCustomRecords] = useState<CustomExercise[]>([])
   const [details, setDetails] = useState<SessionDetail[]>([])
+  const [checkSetups, setCheckSetups] = useState<CheckSetup[]>([])
+  const [checkResults, setCheckResults] = useState<CheckResult[]>([])
   const [lastResult, setLastResult] = useState<AppState['lastResult']>(null)
   const [now, setNow] = useState(() => Date.now())
   const finishing = useRef(false)
@@ -126,6 +141,8 @@ export function useApp(repoOverride?: Repository): AppState {
       setSplitRecords(await repo.listSavedSplits(p.userId))
       setCustomRecords(await repo.listCustomExercises(p.userId))
       setDetails(await repo.listSessionDetails(p.userId))
+      setCheckSetups(await repo.listCheckSetups(p.userId))
+      setCheckResults(await repo.listCheckResults(p.userId))
     }
     setTimer(await repo.getActiveTimer())
    } catch (e) {
@@ -457,6 +474,48 @@ export function useApp(repoOverride?: Repository): AppState {
   const skipExercise = useCallback(() => updateRun(skipCurrent), [updateRun])
   const setWeight = useCallback((w: number | undefined) => updateRun((run) => setRunWeight(run, w)), [updateRun])
 
+  const checkMoves = useMemo(() => chk.currentMoves(checkSetups, preferences?.equipment ?? [], preferences?.level), [checkSetups, preferences])
+  const checkStatus = useMemo(() => chk.checkStatus(checkResults, today), [checkResults, today])
+  const checkPrompt = chk.shouldPrompt(checkStatus, sessions.filter((x) => x.completed).length, easyWeek)
+
+  const startCheck = useCallback(
+    async (ids: string[]) => {
+      const g = evaluation.goal
+      if (!g || timer || !profile || checkStatus.kind === 'locked' || ids.length === 0) return
+      if (ids.join() !== checkMoves.join()) {
+        const setup: CheckSetup = { ...meta(profile), exerciseIds: ids }
+        await repo.addCheckSetup(setup)
+        setCheckSetups((prev) => [...prev, setup])
+      }
+      const t: ActiveTimer = { ...startTimer(uuid(), g.minutesPerWorkout * 60, Date.now()), check: chk.startRun(ids) }
+      await repo.setActiveTimer(t)
+      setTimer(t)
+    },
+    [evaluation.goal, timer, profile, checkStatus, checkMoves, meta, repo],
+  )
+
+  const updateCheck = useCallback(
+    async (step: (r: NonNullable<ActiveTimer['check']>) => NonNullable<ActiveTimer['check']>) => {
+      if (!timer?.check || !profile) return
+      const before = timer.check
+      const after = step(before)
+      if (after === before) return
+      const t = { ...timer, check: after }
+      setTimer(t)
+      await repo.setActiveTimer(t)
+      // The last test is logged: keep the results now, even if the cool-down is cut short.
+      if (before.phase === 'test' && after.phase === 'cooldown') {
+        const rec: CheckResult = { ...meta(profile), sessionId: timer.sessionId, dateKey: dateKeyFromInstant(timer.startedAtMs, tz), results: chk.resultsOf(after) }
+        await repo.addCheckResult(rec)
+        setCheckResults((prev) => [...prev, rec])
+      }
+    },
+    [timer, profile, repo, meta, tz],
+  )
+  const checkBeginTests = useCallback(() => updateCheck(chk.beginTests), [updateCheck])
+  const checkLog = useCallback((v: number) => updateCheck((r) => chk.logValue(r, v, Date.now())), [updateCheck])
+  const checkNextTest = useCallback(() => updateCheck(chk.nextTest), [updateCheck])
+
   const pauseTimer = useCallback(async () => {
     if (!timer) return
     const t = pause(timer, Date.now())
@@ -527,9 +586,9 @@ export function useApp(repoOverride?: Repository): AppState {
   const exportBackup = useCallback(
     () =>
       profile
-        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans, savedSplits: splitRecords, customExercises: customRecords })
+        ? buildBackup({ profile, goals, sessions, sessionDetails: details, preferences: prefsList, plans, savedSplits: splitRecords, customExercises: customRecords, checkSetups, checkResults })
         : null,
-    [profile, goals, sessions, details, prefsList, plans, splitRecords, customRecords],
+    [profile, goals, sessions, details, prefsList, plans, splitRecords, customRecords, checkSetups, checkResults],
   )
 
   const importBackup = useCallback(
@@ -543,6 +602,8 @@ export function useApp(repoOverride?: Repository): AppState {
       for (const p of b.plans) await repo.addPlan(p)
       for (const x of b.savedSplits ?? []) await repo.addSavedSplit(x)
       for (const x of b.customExercises ?? []) await repo.addCustomExercise(x)
+      for (const x of b.checkSetups ?? []) await repo.addCheckSetup(x)
+      for (const x of b.checkResults ?? []) await repo.addCheckResult(x)
       await load()
     },
     [repo, load],
@@ -562,5 +623,6 @@ export function useApp(repoOverride?: Repository): AppState {
     savedSplits, switchSplit, saveCurrentAsSplit, renameSavedSplit, deleteSavedSplit, buildDay,
     savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise, setWeight,
     setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,
+    checkResults, checkMoves, checkStatus, checkPrompt, startCheck, checkBeginTests, checkLog, checkNextTest,
   }
 }
