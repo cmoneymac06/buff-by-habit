@@ -536,8 +536,10 @@ export function useApp(repoOverride?: Repository): AppState {
       finishing.current = true
       try {
         const nowMs = Date.now()
-        const done = complete && isComplete(timer, nowMs)
-        const elapsed = done ? timer.plannedSeconds : elapsedSeconds(timer, nowMs)
+        const clockDone = complete && isComplete(timer, nowMs)
+        // A fitness check whose tests are all logged counts as the day's workout, even if finished before the clock ends.
+        const done = clockDone || (complete && timer.check?.phase === 'cooldown')
+        const elapsed = clockDone ? timer.plannedSeconds : elapsedSeconds(timer, nowMs)
         let saved: Session | null = null
         if (done || elapsed >= MIN_SAVED_PARTIAL_SECONDS) {
           saved = {
@@ -546,7 +548,7 @@ export function useApp(repoOverride?: Repository): AppState {
             deviceId: profile.deviceId,
             createdAt: new Date().toISOString(),
             startedAt: new Date(timer.startedAtMs).toISOString(),
-            endedAt: new Date(done ? completionInstantMs(timer, nowMs) : nowMs).toISOString(),
+            endedAt: new Date(clockDone ? completionInstantMs(timer, nowMs) : nowMs).toISOString(),
             timezone: tz,
             dateKey: dateKeyFromInstant(timer.startedAtMs, tz),
             plannedSeconds: timer.plannedSeconds,

@@ -207,3 +207,7 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 /* Fitness check */
 .cmp { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; } .cmp:last-of-type { border-bottom: 0; }
 .cmp .up { color: var(--ok); }
+.check-prompt { display: flex; flex-direction: column; gap: 10px; }
+.check-prompt h2 { font-size: 26px; line-height: 1.15; margin: 0; }
+.check-prompt p { margin: 0; font-size: 16px; line-height: 1.45; }
+.check-prompt .hint { color: var(--ok); }

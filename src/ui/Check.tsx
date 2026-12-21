@@ -3,7 +3,7 @@ import { CHECK_INTERVAL_DAYS } from '../domain/config'
 import { historyOf, previousValue, restLeft, targetFor, testableMoves } from '../domain/check'
 import { exerciseById } from '../domain/exercises'
 import { formatShort } from '../domain/dates'
-import { formatClock, isComplete, remainingSeconds } from '../domain/timer'
+import { formatClock, isComplete } from '../domain/timer'
 import type { CheckResult } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { celebrate, useWakeLock } from './feedback'
@@ -21,8 +21,8 @@ export function CheckStart({ app, onClose }: { app: AppState; onClose(): void })
   return (
     <div className="overlay">
       <div className="timer-body top" style={{ alignItems: 'stretch', textAlign: 'left', overflowY: 'auto' }}>
-        <h2>Your fitness check</h2>
-        <p className="muted">Pick 2 to 4 moves. You'll do as many clean reps as you can of each. Your {minutes}-minute workout for today is this check: warm-up, tests, cool-down.</p>
+        <h2>Pick your moves</h2>
+        <p className="muted">Choose 2 to 4. You'll do as many clean reps as you can of each. This counts as today's workout ({minutes} min).</p>
         <div className="stack">
           {options.map((id) => {
             const ex = exerciseById(id)
@@ -84,7 +84,7 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
     <div className="overlay">
       <div className="timer-body top" style={{ alignItems: 'stretch', textAlign: 'center' }}>
         <div className="segbar" aria-hidden>{Array.from({ length: steps }, (_, i) => <i key={i} className={i < stepNo ? 'on' : ''} />)}</div>
-        <p className="muted">Step {stepNo} of {steps} · {formatClock(remainingSeconds(timer, now))} left</p>
+        <p className="muted">Step {stepNo} of {steps}</p>
 
         {run.phase === 'warmup' && (
           <>
@@ -123,15 +123,15 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
         {run.phase === 'cooldown' && (
           <>
             <h2>Cool down</h2>
-            <div className="card">Chest stretch · Shoulder stretch · Slow walk<p className="hint">No more hard sets today. When the clock ends, this counts as today's workout.</p></div>
-            <div className="streak-num" style={{ fontSize: 64 }}>{formatClock(remainingSeconds(timer, now))}</div>
+            <div className="card">Chest stretch · Shoulder stretch · Slow walk<p className="hint">Your results are saved and today's workout is covered. Stretch as long as you like, then finish.</p></div>
+            <button className="btn primary big" onClick={() => void app.finishTimer(true)}>Finish check</button>
           </>
         )}
 
-        <button className="btn ghost" onClick={() => setConfirmEnd(true)}>End check</button>
+        {run.phase !== 'cooldown' && <button className="btn ghost" onClick={() => setConfirmEnd(true)}>End check</button>}
         {confirmEnd && (
           <div className="card confirm">
-            <p>{run.phase === 'cooldown' ? 'Your results are saved. Ending early means today won\'t count toward your streak.' : 'Ending early won\'t count toward your streak, and this check won\'t be saved.'}</p>
+            <p>If you end now, this check won't be saved and today won't count toward your streak.</p>
             <div className="row">
               <button className="btn" onClick={() => setConfirmEnd(false)}>Keep going</button>
               <button className="btn danger" onClick={() => void app.finishTimer(false).then(() => onClose())}>End check</button>
@@ -162,19 +162,24 @@ export function CheckResults({ results, all }: { results: CheckResult; all: Chec
   )
 }
 
-/** Home nudge: ready for a check (first one, or time to retest). */
+/** Home nudge: a question and an invitation, for the first check or a retest. */
 export function CheckPrompt({ app, onStart }: { app: AppState; onStart(): void }) {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('streak.checkSnooze') === app.today } catch { return false } })
   if (!app.checkPrompt || hidden || app.timer) return null
   const first = app.checkStatus.kind === 'first'
+  const names = app.checkMoves.map((id) => exerciseById(id)?.name.toLowerCase()).filter(Boolean)
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? 'your max'
   return (
-    <section className="card next">
-      <h3>Fitness check ready</h3>
-      <p className="muted" style={{ margin: '4px 0 10px' }}>{first ? 'See where you start, so you can watch yourself improve.' : `It's been ${weeks} weeks. See how far you've come.`} About {app.evaluation.goal?.minutesPerWorkout ?? 20} min.</p>
-      <div className="row" style={{ marginTop: 0 }}>
-        <button className="btn ghost" onClick={() => { try { localStorage.setItem('streak.checkSnooze', app.today) } catch { /* ignore */ } setHidden(true) }}>Later</button>
-        <button className="btn primary" onClick={onStart}>Start fitness check</button>
-      </div>
+    <section className="card next check-prompt">
+      <h2>{first ? 'How strong are you right now?' : 'Ready to see your progress?'}</h2>
+      <p>
+        {first
+          ? `Test your ${list} today. Test again in ${weeks} weeks and watch your numbers climb.`
+          : `It's been ${weeks} weeks. Retest your ${list} and see how far you've come.`}
+      </p>
+      <p className="hint">Counts as today's workout.</p>
+      <button className="btn primary big" onClick={onStart}>{first ? "Yes, let's find out" : 'Yes, test me'}</button>
+      <button className="btn ghost" onClick={() => { try { localStorage.setItem('streak.checkSnooze', app.today) } catch { /* ignore */ } setHidden(true) }}>Not today</button>
     </section>
   )
 }
@@ -185,7 +190,7 @@ export function CheckCard({ app, onStart }: { app: AppState; onStart(): void }) 
   const last = [...app.checkResults].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.createdAt.localeCompare(b.createdAt)).at(-1)
   return (
     <section className="card">
-      <div className="week-head"><h3>Fitness check</h3>{last && <span className="muted">{formatShort(last.dateKey)}</span>}</div>
+      <div className="week-head"><h2 style={{ margin: 0 }}>Fitness check</h2>{last && <span className="muted">{formatShort(last.dateKey)}</span>}</div>
       {last ? (
         <>
           {last.results.map((r) => {
@@ -199,10 +204,10 @@ export function CheckCard({ app, onStart }: { app: AppState; onStart(): void }) 
           })}
         </>
       ) : (
-        <p className="hint">Test how many you can do, then retest every {weeks} weeks to see your progress.</p>
+        <p className="muted">Test how many you can do. Retest every {weeks} weeks and watch your numbers climb.</p>
       )}
       <button className="btn" onClick={onStart} disabled={st.kind === 'locked' || !!app.timer}>
-        {st.kind === 'locked' ? `Next check in ${st.daysLeft} ${st.daysLeft === 1 ? 'day' : 'days'}` : st.kind === 'first' ? 'Start your first check' : 'Start fitness check'}
+        {st.kind === 'locked' ? `Retest on ${formatShort(st.availableOn)}` : st.kind === 'first' ? 'Start your first check' : 'Start fitness check'}
       </button>
     </section>
   )
