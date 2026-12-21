@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beginTests, checkStatus, currentMoves, historyOf, logValue, nextTest, previousValue, resultsOf, shouldPrompt, startRun, suggestMoves, targetFor, testableMoves } from './check'
+import { beginTests, checkStatus, currentMoves, historyOf, logValue, nextTest, previousValue, resultsOf, shouldPrompt, startRun, suggestMoves, warmupLeft, targetFor, testableMoves } from './check'
 import type { CheckResult, CheckSetup } from './types'
 
 const res = (sessionId: string, dateKey: string, vals: Record<string, number>): CheckResult => ({
@@ -44,8 +44,11 @@ describe('lock', () => {
 
 describe('run', () => {
   it('goes warm-up, test, rest, test, cool-down', () => {
-    let r = startRun(['pushup', 'situp'])
+    let r = startRun(['pushup', 'situp'], 0)
     expect(r.phase).toBe('warmup')
+    expect(warmupLeft(r, 0)).toBe(180)
+    expect(warmupLeft(r, 60_000)).toBe(120)
+    expect(warmupLeft(r, 999_000)).toBe(0)
     r = beginTests(r)
     r = logValue(r, 12, 1000)
     expect(r).toMatchObject({ phase: 'rest', values: [12], restStartedMs: 1000 })

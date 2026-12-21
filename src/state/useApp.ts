@@ -487,7 +487,7 @@ export function useApp(repoOverride?: Repository): AppState {
         await repo.addCheckSetup(setup)
         setCheckSetups((prev) => [...prev, setup])
       }
-      const t: ActiveTimer = { ...startTimer(uuid(), g.minutesPerWorkout * 60, Date.now()), check: chk.startRun(ids) }
+      const t: ActiveTimer = { ...startTimer(uuid(), g.minutesPerWorkout * 60, Date.now()), check: chk.startRun(ids, Date.now()) }
       await repo.setActiveTimer(t)
       setTimer(t)
     },

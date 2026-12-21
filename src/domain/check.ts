@@ -1,4 +1,4 @@
-import { CHECK_INTERVAL_DAYS, CHECK_REST_SECONDS } from './config'
+import { CHECK_INTERVAL_DAYS, CHECK_REST_SECONDS, CHECK_WARMUP_SECONDS } from './config'
 import { addDays, diffDays } from './dates'
 import { exerciseById } from './exercises'
 import type { CheckResult, CheckRun, CheckSetup, DateKey, Equipment, Level } from './types'
@@ -55,13 +55,17 @@ export function shouldPrompt(status: CheckStatus, completedWorkouts: number, eas
   return status.kind === 'ready' || completedWorkouts >= 1
 }
 
-export function startRun(moveIds: readonly string[]): CheckRun {
+export function startRun(moveIds: readonly string[], nowMs: number): CheckRun {
   const moves = moveIds.flatMap((id) => {
     const ex = exerciseById(id)
     return ex ? [{ exerciseId: id, name: ex.name, unit: ex.unit }] : []
   })
-  return { phase: 'warmup', index: 0, moves, values: [] }
+  return { phase: 'warmup', index: 0, moves, values: [], warmupStartedMs: nowMs }
 }
+
+/** Seconds of warm-up left. */
+export const warmupLeft = (r: CheckRun, nowMs: number): number =>
+  r.warmupStartedMs === undefined ? 0 : Math.max(0, CHECK_WARMUP_SECONDS - Math.floor((nowMs - r.warmupStartedMs) / 1000))
 
 /** Warm-up is over: the first test begins. */
 export const beginTests = (r: CheckRun): CheckRun => (r.phase === 'warmup' ? { ...r, phase: 'test', index: 0 } : r)

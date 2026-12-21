@@ -38,3 +38,5 @@ export const CHECK_REST_SECONDS = 120
 /** Shortest workout a goal may use. */
 export const MIN_WORKOUT_MINUTES = 10
 export const MAX_WORKOUT_MINUTES = 180
+/** Length of the warm-up before a Benchmark Test. */
+export const CHECK_WARMUP_SECONDS = 180

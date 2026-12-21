@@ -229,6 +229,8 @@ export interface CheckRun {
   index: number
   moves: Array<{ exerciseId: string; name: string; unit: 'reps' | 'seconds' }>
   values: number[]
+  /** Epoch ms when the warm-up began. Missing on runs saved before the warm-up was timed. */
+  warmupStartedMs?: number
   /** Epoch ms when the current rest began. */
   restStartedMs?: number
 }

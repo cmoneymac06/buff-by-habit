@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CHECK_INTERVAL_DAYS } from '../domain/config'
-import { historyOf, previousValue, restLeft, targetFor, testableMoves } from '../domain/check'
+import { historyOf, previousValue, restLeft, targetFor, testableMoves, warmupLeft } from '../domain/check'
 import { exerciseById } from '../domain/exercises'
 import { formatShort } from '../domain/dates'
 import { formatClock, isComplete } from '../domain/timer'
@@ -50,7 +50,7 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
   const run = timer?.check
   const [now, setNow] = useState(() => Date.now())
   const [confirmEnd, setConfirmEnd] = useState(false)
-  const [value, setValue] = useState(0)
+  const [value, setValue] = useState('')
   const index = run?.phase === 'test' ? run.index : -1
   const move = run ? run.moves[run.index] : undefined
   const prev = move ? previousValue(app.checkResults, move.exerciseId) : null
@@ -63,7 +63,7 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
     return () => clearInterval(id)
   }, [timer])
   // Each new test starts at what you did last time, or zero.
-  useEffect(() => { if (index >= 0) setValue(prev ?? 0) }, [index]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (index >= 0) setValue('') }, [index])
 
   const complete = !!timer && isComplete(timer, now)
   const { finishTimer } = app
@@ -72,26 +72,28 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
     void finishTimer(true).then((s) => { if (s) celebrate() })
   }, [complete, finishTimer])
   const rest = run?.phase === 'rest' ? restLeft(run, now) : -1
-  const { checkNextTest } = app
+  const warm = run?.phase === 'warmup' ? warmupLeft(run, now) : -1
+  const { checkNextTest, checkBeginTests } = app
+  useEffect(() => { if (warm === 0) void checkBeginTests() }, [warm, checkBeginTests])
   useEffect(() => { if (rest === 0) void checkNextTest() }, [rest, checkNextTest])
 
   if (!timer || !run) return null
   const steps = run.moves.length + 2
   const stepNo = run.phase === 'warmup' ? 1 : run.phase === 'cooldown' ? steps : run.index + 2
-  const stepSize = move?.unit === 'seconds' ? [5, 10] : [1, 5]
   const nextMove = run.phase === 'rest' ? run.moves[run.index + 1] : undefined
 
   return (
     <div className="overlay">
-      <div className="timer-body top" style={{ alignItems: 'stretch', textAlign: 'center' }}>
+      <div className="timer-body top check-body" style={{ alignItems: 'stretch', textAlign: 'center' }}>
         <div className="segbar" aria-hidden>{Array.from({ length: steps }, (_, i) => <i key={i} className={i < stepNo ? 'on' : ''} />)}</div>
         <p className="muted">Step {stepNo} of {steps}</p>
 
         {run.phase === 'warmup' && (
           <>
             <h2>Warm up</h2>
-            <div className="card">Arm circles · Light jumping jacks · A few slow bodyweight squats<p className="hint">Easy pace for a few minutes. Your body needs this before max effort.</p></div>
-            <button className="btn primary big" onClick={() => void app.checkBeginTests()}>I'm warmed up</button>
+            <div className="streak-num" style={{ fontSize: 84 }} role="timer">{formatClock(Math.max(0, warm))}</div>
+            <div className="card">Arm circles · Light jumping jacks · A few slow bodyweight squats<p className="hint">Easy pace. Your body needs this before max effort. The test starts when the clock hits zero.</p></div>
+            <button className="btn" onClick={() => void app.checkBeginTests()}>I'm warm, skip</button>
           </>
         )}
 
@@ -99,16 +101,16 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
           <>
             <p className="muted">Test {run.index + 1} of {run.moves.length}</p>
             <h2>{move.name}</h2>
-            <div className="card">{move.unit === 'seconds' ? 'Hold as long as you can with good form.' : 'Do as many clean reps as you can.'} <b>Stop when your form breaks.</b>{exerciseById(move.exerciseId)?.tip && <p className="hint">{exerciseById(move.exerciseId)?.tip}</p>}</div>
-            {prev !== null && <p className="hint">Last time: {prev} {unitLabel(move.unit)}</p>}
-            <div className="streak-num" style={{ fontSize: 84 }} aria-live="polite">{value}</div>
-            <p className="muted">{unitLabel(move.unit)}</p>
-            <div className="row" style={{ marginTop: 0 }}>
-              <button className="btn" aria-label={`Minus ${stepSize[0]}`} onClick={() => setValue((v) => Math.max(0, v - stepSize[0]))}>−{stepSize[0]}</button>
-              <button className="btn" onClick={() => setValue((v) => v + stepSize[0])}>+{stepSize[0]}</button>
-              <button className="btn" onClick={() => setValue((v) => v + stepSize[1])}>+{stepSize[1]}</button>
+            <div className="card">
+              {move.unit === 'seconds'
+                ? <>Hold as long as you can, <b>in one go</b>. The moment you stop or need a break, you're done.</>
+                : <>Do as many as you can, <b>in one go with no stopping</b>. The moment you stop or need a break, you're done.</>}
+              {exerciseById(move.exerciseId)?.tip && <p className="hint">{exerciseById(move.exerciseId)?.tip}</p>}
             </div>
-            <button className="btn primary big" onClick={() => void app.checkLog(value)}>{run.index >= run.moves.length - 1 ? 'Log it' : 'Log it, then rest'}</button>
+            <label className="label" htmlFor="check-value">{move.unit === 'seconds' ? 'How many seconds did you hold?' : 'How many did you do?'}</label>
+            {prev !== null && <p className="hint" style={{ margin: 0 }}>Last time: {prev}</p>}
+            <input id="check-value" className="check-input" type="number" inputMode="numeric" min={0} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} />
+            <button className="btn primary big" disabled={value === '' || Number(value) < 0} onClick={() => void app.checkLog(Number(value))}>{run.index >= run.moves.length - 1 ? 'Log it' : 'Log it, then rest'}</button>
           </>
         )}
 
