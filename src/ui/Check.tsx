@@ -37,7 +37,7 @@ export function CheckStart({ app, onClose }: { app: AppState; onClose(): void })
         <p className="hint">Skip this if you're sore, sick or in pain. Stop any time something hurts. Stop a move when your form breaks, not when you collapse.</p>
         <div className="row">
           <button className="btn ghost" onClick={onClose}>Not now</button>
-          <button className="btn primary" disabled={picked.length < 2} onClick={() => void app.startCheck(picked).then(onClose)}>Start check</button>
+          <button className="btn primary" disabled={picked.length < 2} onClick={() => void app.startCheck(picked).then(onClose)}>Start test</button>
         </div>
       </div>
     </div>
@@ -124,17 +124,17 @@ export function CheckScreen({ app, onClose }: { app: AppState; onClose(): void }
           <>
             <h2>Cool down</h2>
             <div className="card">Chest stretch · Shoulder stretch · Slow walk<p className="hint">Your results are saved and today's workout is covered. Stretch as long as you like, then finish.</p></div>
-            <button className="btn primary big" onClick={() => void app.finishTimer(true)}>Finish check</button>
+            <button className="btn primary big" onClick={() => void app.finishTimer(true)}>Finish test</button>
           </>
         )}
 
-        {run.phase !== 'cooldown' && <button className="btn ghost" onClick={() => setConfirmEnd(true)}>End check</button>}
+        {run.phase !== 'cooldown' && <button className="btn ghost" onClick={() => setConfirmEnd(true)}>End test</button>}
         {confirmEnd && (
           <div className="card confirm">
-            <p>If you end now, this check won't be saved and today won't count toward your streak.</p>
+            <p>If you end now, this test won't be saved and today won't count toward your streak.</p>
             <div className="row">
               <button className="btn" onClick={() => setConfirmEnd(false)}>Keep going</button>
-              <button className="btn danger" onClick={() => void app.finishTimer(false).then(() => onClose())}>End check</button>
+              <button className="btn danger" onClick={() => void app.finishTimer(false).then(() => onClose())}>End test</button>
             </div>
           </div>
         )}
@@ -157,7 +157,7 @@ export function CheckResults({ results, all }: { results: CheckResult; all: Chec
           </div>
         )
       })}
-      <p className="hint">Next check in {weeks} weeks. Goal: {results.results.map((r) => `${r.name.toLowerCase()} ${targetFor(r.value)}`).join(' · ')}</p>
+      <p className="hint">Next test in {weeks} weeks. Goal: {results.results.map((r) => `${r.name.toLowerCase()} ${targetFor(r.value)}`).join(' · ')}</p>
     </div>
   )
 }
@@ -167,18 +167,15 @@ export function CheckPrompt({ app, onStart }: { app: AppState; onStart(): void }
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('streak.checkSnooze') === app.today } catch { return false } })
   if (!app.checkPrompt || hidden || app.timer) return null
   const first = app.checkStatus.kind === 'first'
-  const names = app.checkMoves.map((id) => exerciseById(id)?.name.toLowerCase()).filter(Boolean)
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? 'your max'
+  const lines = first
+    ? ['Do as many clean reps as you can of a few moves', 'We save your numbers', `Retest in ${weeks} weeks and see your gains`]
+    : [`It's been ${weeks} weeks`, 'Do the same moves again', 'See how much you improved']
   return (
     <section className="card next check-prompt">
-      <h2>{first ? 'How strong are you right now?' : 'Ready to see your progress?'}</h2>
-      <p>
-        {first
-          ? `Test your ${list} today. Test again in ${weeks} weeks and watch your numbers climb.`
-          : `It's been ${weeks} weeks. Retest your ${list} and see how far you've come.`}
-      </p>
+      <h2>Benchmark Test</h2>
+      <ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
       <p className="hint">Counts as today's workout.</p>
-      <button className="btn primary big" onClick={onStart}>{first ? "Yes, let's find out" : 'Yes, test me'}</button>
+      <button className="btn primary big" onClick={onStart}>Start Benchmark Test</button>
       <button className="btn ghost" onClick={() => { try { localStorage.setItem('streak.checkSnooze', app.today) } catch { /* ignore */ } setHidden(true) }}>Not today</button>
     </section>
   )
@@ -190,7 +187,7 @@ export function CheckCard({ app, onStart }: { app: AppState; onStart(): void }) 
   const last = [...app.checkResults].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.createdAt.localeCompare(b.createdAt)).at(-1)
   return (
     <section className="card">
-      <div className="week-head"><h2 style={{ margin: 0 }}>Fitness check</h2>{last && <span className="muted">{formatShort(last.dateKey)}</span>}</div>
+      <div className="week-head"><h2 style={{ margin: 0 }}>Benchmark Test</h2>{last && <span className="muted">{formatShort(last.dateKey)}</span>}</div>
       {last ? (
         <>
           {last.results.map((r) => {
@@ -207,7 +204,7 @@ export function CheckCard({ app, onStart }: { app: AppState; onStart(): void }) 
         <p className="muted">Test how many you can do. Retest every {weeks} weeks and watch your numbers climb.</p>
       )}
       <button className="btn" onClick={onStart} disabled={st.kind === 'locked' || !!app.timer}>
-        {st.kind === 'locked' ? `Retest on ${formatShort(st.availableOn)}` : st.kind === 'first' ? 'Start your first check' : 'Start fitness check'}
+        {st.kind === 'locked' ? `Retest on ${formatShort(st.availableOn)}` : st.kind === 'first' ? 'Start your first test' : 'Start Benchmark Test'}
       </button>
     </section>
   )
