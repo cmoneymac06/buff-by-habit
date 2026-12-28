@@ -6,10 +6,11 @@ import type { AppState } from '../state/useApp'
 import { coverageCheck, focusSources } from '../domain/splits'
 import { SplitPicker } from './SplitPicker'
 import { PrefsForm } from './PrefsForm'
+import { QuickAdjust } from './Adjust'
 import { ExerciseForm } from './ExerciseForm'
 import { ExercisePicker } from './ExercisePicker'
 import { VarietyCard } from './VarietyCard'
-import { describeChange } from '../domain/progression'
+import { adjustRows } from '../domain/adjust'
 
 export const target = (p: { sets: number; reps: number }, ex?: Exercise) =>
   `${p.sets} × ${p.reps}${ex?.unit === 'seconds' ? ' sec' : ''}`
@@ -153,6 +154,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
   const [confirmRegen, setConfirmRegen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
+  const [adjusting, setAdjusting] = useState<string | null>(null)
   const { plan, preferences: prefs } = app
 
   if (!plan || prefsOpen) {
@@ -204,7 +206,7 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
       )}
       {plan.days.map((d, i) => {
         const isNext = app.nextDay?.id === d.id
-        const sg = app.suggestions[d.id]
+        const readyIds = new Set(adjustRows(d, app.suggestions[d.id], app.adjustContext).filter((r) => r.ready).map((r) => r.exerciseId))
         return (
           <section key={d.id} className={isNext ? 'card next' : 'card'}>
             <div className="week-head">
@@ -222,16 +224,15 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
               <>
                 <ul className="list">
                   {d.exercises.map((p, j) => (
-                    <li key={j}><span>{exerciseById(p.exerciseId)?.name}</span><span className="muted">{target(p, exerciseById(p.exerciseId))}</span></li>
+                    <li key={j} className={adjusting === `${d.id}:${p.exerciseId}` ? 'adj-open' : undefined}>
+                      <button type="button" className="ex-line" aria-expanded={adjusting === `${d.id}:${p.exerciseId}`} onClick={() => setAdjusting(adjusting === `${d.id}:${p.exerciseId}` ? null : `${d.id}:${p.exerciseId}`)}>
+                        <span>{exerciseById(p.exerciseId)?.name}{readyIds.has(p.exerciseId) && <small className="ready-tag">Ready</small>}</span><span className="muted">{target(p, exerciseById(p.exerciseId))}{p.weight ? ` · ${p.weight} ${p.weightUnit ?? 'lb'}` : ''}</span>
+                      </button>
+                      {adjusting === `${d.id}:${p.exerciseId}` && <QuickAdjust app={app} day={d} exerciseId={p.exerciseId} />}
+                    </li>
                   ))}
                 </ul>
-                {sg && (
-                  <div className="suggest">
-                    <b>{sg.reason === 'tooLight' ? 'That felt light.' : 'You\'re crushing this.'} Level up?</b>
-                    <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{describeChange(c)}</li>)}</ul>
-                    <button className="btn primary" onClick={() => void app.acceptSuggestion(sg)}>Make it harder</button>
-                  </div>
-                )}
+                {readyIds.size > 0 && <p className="hint">Ready to level up: tap an exercise marked Ready.</p>}
                 <div className="row">
                   {!isNext && <button className="btn primary" onClick={() => onStartDay(d.id)} disabled={!!app.timer}>Start this one</button>}
                   <button className="btn" onClick={() => setEditing(d.id)}>Edit</button>

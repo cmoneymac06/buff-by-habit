@@ -84,6 +84,9 @@ export interface PlannedExercise {
   sets: number
   /** Reps, or seconds for hold exercises. */
   reps: number
+  /** Weight to start at next time, set when the user chooses "more weight". Never below what they last logged. */
+  weight?: number
+  weightUnit?: WeightUnit
 }
 
 export interface PlanDay {

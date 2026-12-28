@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { MAX_PAUSE_MS } from '../domain/config'
-import { describeChange } from '../domain/progression'
 import { FOCUS_LABEL, exerciseById, isWeighted } from '../domain/exercises'
 import { formatWeight, lastWeight, suggestWeight, weightStep } from '../domain/weights'
 import { currentIndex, progressOf } from '../domain/guided'
 import { elapsedSeconds, formatClock, isComplete, isPaused, pauseRemainingMs, remainingSeconds } from '../domain/timer'
 import type { GuidedItem } from '../domain/types'
 import type { AppState } from '../state/useApp'
+import { AdjustPanel } from './Adjust'
 import { CheckResults } from './Check'
 import { celebrate, useDoneAlert, useWakeLock } from './feedback'
 import { Flame } from './Flame'
@@ -208,7 +208,6 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
   const from = earned > 0 ? Math.max(0, to - 1) : to
   const shown = useCountUp(from, to)
   const sg = detail?.planDayId && !detail.easy ? app.suggestions[detail.planDayId] : undefined
-  const [applied, setApplied] = useState(false)
   const checkRes = res ? app.checkResults.find((x) => x.sessionId === res.session.id) : undefined
   const cw = ev.currentWeek
   const weekly = ev.goal?.plannedWeekdays.length ?? 0
@@ -226,16 +225,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
         </p>
         {detail?.tooLight && !sg && <p className="muted">That plan was light, so bonus rounds filled the rest.</p>}
         {checkRes && <CheckResults results={checkRes} all={app.checkResults} />}
-        {sg && !applied && (
-          <div className="card suggest">
-            <b>Ready for more?</b>
-            <ul>{sg.changes.map((c) => <li key={c.exerciseId}>{describeChange(c)}</li>)}</ul>
-            <div className="row">
-              <button className="btn ghost" onClick={() => setApplied(true)}>Not now</button>
-              <button className="btn primary" onClick={() => { void app.acceptSuggestion(sg); setApplied(true) }}>Level up</button>
-            </div>
-          </div>
-        )}
+        {detail?.planDayId && !detail.easy && <AdjustPanel app={app} dayId={detail.planDayId} />}
         {firstWorkout && <p className="hint">Hit {weekly} {weekly === 1 ? 'workout' : 'workouts'} a week to keep your hearts. Rest days are free.</p>}
         <button className="btn primary big" onClick={() => { app.clearLastResult(); onClose() }}>Continue</button>
       </div>

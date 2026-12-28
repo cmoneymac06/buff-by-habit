@@ -5,13 +5,14 @@ import { generateDay, type PrefsInput } from '../domain/generator'
 import { buildRun, completeCurrent, resultsOf, setWeight as setRunWeight, skipCurrent, wasTooLight } from '../domain/guided'
 import { applySwaps, easyWeekOffer, isEasyWeek, proposeSwaps, swapDue, type SwapOffer } from '../domain/variety'
 import { customEquipmentId, exerciseById, isWeighted, setCustomExercises } from '../domain/exercises'
-import { easyWeight, lastWeight } from '../domain/weights'
+import { easyWeight } from '../domain/weights'
 import { latestPlan, nextPlanDay } from '../domain/plan'
 import { applySuggestion, suggestProgression, type Suggestion } from '../domain/progression'
 import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, latestCustomExercises, daysFromSaved, recommendedSplit, savedSplitFromPlan } from '../domain/splits'
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
 import * as chk from '../domain/check'
+import { adjustOne, applyChoices, currentWeight, type AdjustContext, type Choice } from '../domain/adjust'
 import type { ActiveTimer, CheckResult, CheckSetup, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
@@ -84,6 +85,12 @@ export interface AppState {
   regeneratePlan(): Promise<void>
   savePlanDays(days: PlanDay[]): Promise<void>
   acceptSuggestion(s: Suggestion): Promise<void>
+  /** Applies one choice per exercise (by exercise id) to a plan day. */
+  adjustDay(dayId: string, choices: Record<string, Choice>): Promise<void>
+  /** Nudges a single exercise: fewer or more reps, or more weight. */
+  adjustExercise(dayId: string, exerciseId: string, action: 'lessReps' | 'reps' | 'weight'): Promise<void>
+  /** What the adjust controls need to work out each choice. */
+  adjustContext: AdjustContext
   completeExercise(): Promise<void>
   skipExercise(): Promise<void>
   /** Sets the weight for the current exercise and its remaining rounds. */
@@ -381,6 +388,26 @@ export function useApp(repoOverride?: Repository): AppState {
     [plan, addPlan],
   )
 
+  const adjustContext = useMemo<AdjustContext>(
+    () => ({ level: preferences?.level ?? 'intermediate', prefs: preferences ?? undefined, weightUnit: preferences?.weightUnit ?? 'lb', sessions, details }),
+    [preferences, sessions, details],
+  )
+  const adjustDay = useCallback(
+    async (dayId: string, choices: Record<string, Choice>) => {
+      if (!plan) return
+      await addPlan(plan.days.map((d) => (d.id === dayId ? applyChoices(d, choices, adjustContext) : d)), 'progressed', plan.basis, plan)
+    },
+    [plan, addPlan, adjustContext],
+  )
+  const adjustExercise = useCallback(
+    async (dayId: string, exerciseId: string, action: 'lessReps' | 'reps' | 'weight') => {
+      if (!plan) return
+      const days = plan.days.map((d) => (d.id === dayId ? { ...d, exercises: d.exercises.map((p) => (p.exerciseId === exerciseId ? adjustOne(d, p, action, adjustContext) : p)) } : d))
+      await addPlan(days, 'edited', plan.basis, plan)
+    },
+    [plan, addPlan, adjustContext],
+  )
+
   const answerEasyWeek = useCallback(
     async (yes: boolean) => {
       if (!plan) return
@@ -449,8 +476,9 @@ export function useApp(repoOverride?: Repository): AppState {
         const startWeights: Record<string, number> = {}
         for (const p of day.exercises) {
           if (!isWeighted(exerciseById(p.exerciseId))) continue
-          const last = lastWeight(p.exerciseId, sessions, details)
-          if (last && last.unit === unit) startWeights[p.exerciseId] = easyWeek ? easyWeight(last.weight, unit) : last.weight
+          // Start at the plan's target weight if the user raised it, otherwise at what they lifted last time.
+          const w = currentWeight(p, { level: 'intermediate', prefs: undefined, weightUnit: unit, sessions, details })
+          if (w !== null) startWeights[p.exerciseId] = easyWeek ? easyWeight(w, unit) : w
         }
         t = { ...t, guided: buildRun(plan, day, startWeights, easyWeek) }
       }
@@ -623,7 +651,7 @@ export function useApp(repoOverride?: Repository): AppState {
     exportBackup, importBackup,
     customExercises, addCustomExercise, deleteCustomExercise,
     savedSplits, switchSplit, saveCurrentAsSplit, renameSavedSplit, deleteSavedSplit, buildDay,
-    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, completeExercise, skipExercise, setWeight,
+    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, adjustDay, adjustExercise, adjustContext, completeExercise, skipExercise, setWeight,
     setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,
     checkResults, checkMoves, checkStatus, checkPrompt, startCheck, checkBeginTests, checkLog, checkNextTest,
   }

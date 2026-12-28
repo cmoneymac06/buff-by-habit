@@ -218,3 +218,21 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .check-input { width: 100%; font-size: 56px; font-weight: 800; text-align: center; padding: 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--accent); }
 .check-input:focus { outline: none; border-color: var(--accent); }
 .check-body { gap: 12px; justify-content: flex-start; }
+
+/* Per-exercise adjustments */
+.adjust { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.adjust h3 { font-size: 20px; }
+.ex-row { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ex-row.ready { border-color: #ff7a2f66; }
+.ex-top { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 15px; }
+.ready-tag { color: var(--ok); font-size: 11px; font-weight: 700; margin-left: 6px; }
+.seg { display: flex; gap: 4px; }
+.seg button { flex: 1; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 9px; padding: 10px 2px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.seg button.on { background: var(--accent); border-color: var(--accent); color: #1a0d03; }
+.seg button:disabled { opacity: .3; cursor: default; }
+.seg.quick { margin: 4px 0 8px; }
+.ex-line { all: unset; display: flex; justify-content: space-between; width: 100%; cursor: pointer; box-sizing: border-box; }
+.list li.adj-open { flex-direction: column; align-items: stretch; }
+.seg button { min-width: 0; padding-left: 0; padding-right: 0; }
+.adjust { margin-bottom: 12px; }
+.ex-row, .adjust .btn { width: 100%; }

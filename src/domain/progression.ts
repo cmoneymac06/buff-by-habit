@@ -64,18 +64,11 @@ export function suggestProgression(
   const reason = latest.tooLight ? 'tooLight' : history.length >= 2 && fullyDone(history[0]) && fullyDone(history[1]) ? 'consistent' : null
   if (!reason) return null
 
-  // A step up may be one level above the user's own, since the move is the point.
-  const stretch = prefs ? eligibleExercises({ ...prefs, level: prefs.level === 'beginner' ? 'intermediate' : 'advanced' }) : []
   const changes: ProgressionChange[] = []
   for (const p of day.exercises) {
-    const ex = exerciseById(p.exerciseId)
-    const harderId = ex && readyForHarder(ex, p.reps) ? HARDER_VERSION[p.exerciseId] : undefined
-    const harder = harderId ? stretch.find((x) => x.id === harderId && !day.exercises.some((q) => q.exerciseId === x.id)) : undefined
-    if (harder && prefs) {
-      changes.push({
-        exerciseId: p.exerciseId, name: ex!.name, from: { sets: p.sets, reps: p.reps },
-        to: { sets: p.sets, reps: harder.baseReps[LEVEL_INDEX[prefs.level]] }, swapTo: { id: harder.id, name: harder.name },
-      })
+    const harder = findHarder(day, p, prefs)
+    if (harder) {
+      changes.push(harder)
       continue
     }
     const next = bump(p, level)
@@ -84,6 +77,23 @@ export function suggestProgression(
     }
   }
   return changes.length ? { planDayId: day.id, reason, changes } : null
+}
+
+/**
+ * The harder version of an exercise, once the user does what an advanced trainee
+ * starts at. A step up may be one level above the user's own, since the move is the point.
+ */
+export function findHarder(day: PlanDay, p: PlannedExercise, prefs: PrefsInput | undefined): ProgressionChange | undefined {
+  const ex = exerciseById(p.exerciseId)
+  const harderId = ex && prefs && readyForHarder(ex, p.reps) ? HARDER_VERSION[p.exerciseId] : undefined
+  if (!ex || !prefs || !harderId) return undefined
+  const stretch = eligibleExercises({ ...prefs, level: prefs.level === 'beginner' ? 'intermediate' : 'advanced' })
+  const harder = stretch.find((x) => x.id === harderId && !day.exercises.some((q) => q.exerciseId === x.id))
+  if (!harder) return undefined
+  return {
+    exerciseId: p.exerciseId, name: ex.name, from: { sets: p.sets, reps: p.reps },
+    to: { sets: p.sets, reps: harder.baseReps[LEVEL_INDEX[prefs.level]] }, swapTo: { id: harder.id, name: harder.name },
+  }
 }
 
 export function applySuggestion(day: PlanDay, s: Suggestion): PlanDay {
