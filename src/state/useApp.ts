@@ -514,7 +514,7 @@ export function useApp(repoOverride?: Repository): AppState {
   const skipExercise = useCallback(() => updateRun(skipCurrent), [updateRun])
   const setWeight = useCallback((w: number | undefined) => updateRun((run) => setRunWeight(run, w)), [updateRun])
 
-  const checkMoves = useMemo(() => chk.currentMoves(checkSetups, preferences?.equipment ?? [], preferences?.level), [checkSetups, preferences])
+  const checkMoves = useMemo(() => chk.currentMoves(checkSetups, preferences?.equipment ?? [], preferences?.level, preferences?.limitations), [checkSetups, preferences])
   const checkStatus = useMemo(() => chk.checkStatus(checkResults, today), [checkResults, today])
   const checkPrompt = chk.shouldPrompt(checkStatus, sessions.filter((x) => x.completed).length, easyWeek)
 

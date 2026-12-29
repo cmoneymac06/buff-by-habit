@@ -1,7 +1,7 @@
 import { CHECK_INTERVAL_DAYS, CHECK_REST_SECONDS, CHECK_WARMUP_SECONDS } from './config'
 import { addDays, diffDays } from './dates'
 import { exerciseById } from './exercises'
-import type { CheckResult, CheckRun, CheckSetup, DateKey, Equipment, Level } from './types'
+import type { CheckResult, CheckRun, CheckSetup, DateKey, Equipment, Level, Limitation } from './types'
 
 /**
  * Fitness check: a separate session of max-effort tests, bracketed by a
@@ -15,22 +15,28 @@ export const TESTABLE: readonly string[] = [
 ]
 
 const owns = (have: readonly Equipment[], id: string) => (exerciseById(id)?.equipment ?? []).every((q) => have.includes(q))
+/** Moves that load a joint the user wants to go easy on are left out. */
+const safe = (limits: readonly Limitation[], id: string) => !(exerciseById(id)?.stress ?? []).some((s) => limits.includes(s))
+const ok = (have: readonly Equipment[], limits: readonly Limitation[], id: string) => !!exerciseById(id) && owns(have, id) && safe(limits, id)
 
-/** Moves the user can test with what they own. */
-export const testableMoves = (have: readonly Equipment[]): string[] => TESTABLE.filter((id) => exerciseById(id) && owns(have, id))
+/** Moves the user can test with what they own, leaving out joints they go easy on. */
+export const testableMoves = (have: readonly Equipment[], limits: readonly Limitation[] = []): string[] => TESTABLE.filter((id) => ok(have, limits, id))
 
-/** A starter list of three: a push, a core move, then a pull (with a bar) or legs. */
-export function suggestMoves(have: readonly Equipment[], level: Level = 'intermediate'): string[] {
-  const out = [level === 'beginner' ? 'knee_pushup' : 'pushup', 'situp']
-  out.push(owns(have, 'pullup') && level !== 'beginner' ? 'pullup' : 'squat')
-  return out
+/** A starter list: a push, a core move, then a pull (with a bar) or legs. Each slot takes the first move that is safe for the user. */
+export function suggestMoves(have: readonly Equipment[], level: Level = 'intermediate', limits: readonly Limitation[] = []): string[] {
+  const slots: string[][] = [
+    level === 'beginner' ? ['knee_pushup', 'incline_pushup', 'pushup'] : ['pushup', 'incline_pushup', 'knee_pushup'],
+    ['situp', 'plank'],
+    level === 'beginner' ? ['squat', 'wall_sit'] : ['pullup', 'squat', 'wall_sit', 'inverted_row'],
+  ]
+  return slots.flatMap((opts) => opts.find((id) => ok(have, limits, id)) ?? [])
 }
 
 /** The user's chosen moves, or the starter list. Moves they can no longer do are dropped. */
-export function currentMoves(setups: readonly CheckSetup[], have: readonly Equipment[], level: Level = 'intermediate'): string[] {
+export function currentMoves(setups: readonly CheckSetup[], have: readonly Equipment[], level: Level = 'intermediate', limits: readonly Limitation[] = []): string[] {
   const latest = [...setups].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1)
-  const ids = (latest?.exerciseIds ?? suggestMoves(have, level)).filter((id) => exerciseById(id) && owns(have, id))
-  return ids.length ? ids : suggestMoves(have, level).filter((id) => owns(have, id))
+  const ids = (latest?.exerciseIds ?? suggestMoves(have, level, limits)).filter((id) => ok(have, limits, id))
+  return ids.length >= 2 ? ids : suggestMoves(have, level, limits)
 }
 
 export type CheckStatus =

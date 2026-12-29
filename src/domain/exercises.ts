@@ -48,7 +48,7 @@ export const LIBRARY: readonly Exercise[] = [
   e('pushup', 'Pushups', 'push', 2, [8, 12, 20], 40, { stress: ['wrists', 'shoulders'] }),
   e('bench_dip', 'Chair dips', 'push', 2, [8, 12, 15], 25, { stress: ['wrists', 'shoulders'] }),
   e('diamond_pushup', 'Diamond pushups', 'push', 3, [5, 8, 12], 25, { stress: ['wrists', 'shoulders'] }),
-  e('pike_pushup', 'Pike pushups', 'push', 3, [5, 8, 12], 20, { stress: ['wrists', 'shoulders'] }),
+  e('pike_pushup', 'Pike pushups', 'push', 3, [5, 8, 12], 20, { stress: ['neck', 'wrists', 'shoulders'] }),
   e('db_floor_press', 'Dumbbell floor press', 'push', 2, [8, 10, 12], 20, { equipment: ['dumbbells'], stress: ['shoulders'] }),
   e('band_chest_press', 'Band chest press', 'push', 1, [10, 12, 15], 25, { equipment: ['bands'], stress: ['shoulders'] }),
   // Legs
@@ -66,34 +66,34 @@ export const LIBRARY: readonly Exercise[] = [
   e('chinup', 'Chin-ups', 'pull', 2, [2, 5, 8], 15, { equipment: ['pullup_bar'], stress: ['shoulders'], secPerRep: 4 }),
   e('pullup', 'Pullups', 'pull', 3, [3, 6, 10], 20, { equipment: ['pullup_bar'], stress: ['shoulders'], secPerRep: 4 }),
   e('inverted_row', 'Table rows', 'pull', 2, [6, 10, 15], 25, { stress: ['shoulders'], tip: 'Lie under a sturdy table and pull your chest up to it.' }),
-  e('superman', 'Supermans', 'pull', 1, [10, 12, 15], 25, { stress: ['back'] }),
-  e('reverse_snow_angel', 'Reverse snow angels', 'pull', 1, [8, 12, 15], 25, { stress: ['back'], tip: 'Lie face down, lift your chest and sweep your arms from your sides to overhead.' }),
+  e('superman', 'Supermans', 'pull', 1, [10, 12, 15], 25, { stress: ['neck', 'back'] }),
+  e('reverse_snow_angel', 'Reverse snow angels', 'pull', 1, [8, 12, 15], 25, { stress: ['neck', 'back'], tip: 'Lie face down, lift your chest and sweep your arms from your sides to overhead.' }),
   e('towel_row', 'Towel rows', 'pull', 2, [6, 10, 12], 20, { stress: ['shoulders'], tip: 'Loop a towel around a sturdy door handle (door closed), lean back and row yourself up.' }),
   e('band_row', 'Band rows', 'pull', 1, [10, 12, 15], 25, { equipment: ['bands'] }),
   e('db_row', 'Dumbbell rows', 'pull', 2, [8, 10, 12], 20, { equipment: ['dumbbells'], stress: ['back'] }),
   // Core
   e('dead_bug', 'Dead bugs', 'core', 1, [8, 12, 16], 30),
-  e('crunch', 'Crunches', 'core', 1, [12, 20, 30], 50, { secPerRep: 2 }),
-  e('situp', 'Situps', 'core', 1, [10, 15, 25], 50, { stress: ['back'] }),
+  e('crunch', 'Crunches', 'core', 1, [12, 20, 30], 50, { stress: ['neck'], secPerRep: 2 }),
+  e('situp', 'Situps', 'core', 1, [10, 15, 25], 50, { stress: ['neck', 'back'] }),
   e('plank', 'Plank', 'core', 1, [20, 30, 45], 120, { unit: 'seconds', stress: ['wrists', 'shoulders'] }),
-  e('bicycle_crunch', 'Bicycle crunches', 'core', 2, [12, 20, 30], 50, { secPerRep: 2 }),
+  e('bicycle_crunch', 'Bicycle crunches', 'core', 2, [12, 20, 30], 50, { stress: ['neck'], secPerRep: 2 }),
   e('leg_raise', 'Leg raises', 'core', 2, [8, 12, 15], 25, { stress: ['back'] }),
   e('mountain_climber', 'Mountain climbers', 'core', 2, [20, 30, 40], 60, { stress: ['wrists'], secPerRep: 1.5 }),
   e('russian_twist', 'Russian twists', 'core', 2, [12, 20, 30], 50, { stress: ['back'], secPerRep: 2 }),
-  e('hollow_hold', 'Hollow hold', 'core', 3, [15, 20, 30], 60, { unit: 'seconds', stress: ['back'] }),
+  e('hollow_hold', 'Hollow hold', 'core', 3, [15, 20, 30], 60, { unit: 'seconds', stress: ['neck', 'back'] }),
   // Smith machine
-  e('smith_squat', 'Smith machine squat', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['knees'], tip: 'Feet slightly forward of the bar, lower until thighs are parallel.' }),
-  e('smith_lunge', 'Smith machine lunges', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['knees'] }),
+  e('smith_squat', 'Smith machine squat', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['neck', 'knees'], tip: 'Feet slightly forward of the bar, lower until thighs are parallel.' }),
+  e('smith_lunge', 'Smith machine lunges', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['neck', 'knees'] }),
   e('smith_rdl', 'Smith machine Romanian deadlift', 'legs', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['back'], tip: 'Push your hips back, keep the bar close to your legs.' }),
   e('smith_calf_raise', 'Smith machine calf raises', 'legs', 1, [12, 15, 20], 30, { equipment: ['smith_machine'] }),
   e('smith_bench_press', 'Smith machine bench press', 'push', 2, [8, 10, 12], 20, { equipment: ['smith_machine', 'bench'], stress: ['shoulders'] }),
-  e('smith_shoulder_press', 'Smith machine shoulder press', 'push', 2, [8, 10, 12], 20, { equipment: ['smith_machine', 'bench'], stress: ['shoulders'] }),
+  e('smith_shoulder_press', 'Smith machine shoulder press', 'push', 2, [8, 10, 12], 20, { equipment: ['smith_machine', 'bench'], stress: ['neck', 'shoulders'] }),
   e('smith_row', 'Smith machine bent-over row', 'pull', 2, [8, 10, 12], 20, { equipment: ['smith_machine'], stress: ['back'] }),
   e('smith_inverted_row', 'Smith machine inverted row', 'pull', 2, [6, 10, 12], 20, { equipment: ['smith_machine'], stress: ['shoulders'], weighted: false, tip: 'Set the bar at hip height, lie under it and pull your chest to the bar.' }),
   // Barbell
   e('barbell_row', 'Barbell row', 'pull', 2, [8, 10, 12], 20, { equipment: ['barbell'], stress: ['back'] }),
   e('barbell_rdl', 'Barbell Romanian deadlift', 'legs', 2, [8, 10, 12], 20, { equipment: ['barbell'], stress: ['back'] }),
-  e('barbell_press', 'Barbell overhead press', 'push', 2, [6, 8, 10], 15, { equipment: ['barbell'], stress: ['shoulders'] }),
+  e('barbell_press', 'Barbell overhead press', 'push', 2, [6, 8, 10], 15, { equipment: ['barbell'], stress: ['neck', 'shoulders'] }),
   e('barbell_bench', 'Barbell bench press', 'push', 2, [6, 8, 10], 15, { equipment: ['barbell', 'bench'], stress: ['shoulders'] }),
   // Bench
   e('db_bench_press', 'Dumbbell bench press', 'push', 2, [8, 10, 12], 20, { equipment: ['dumbbells', 'bench'], stress: ['shoulders'] }),
@@ -102,12 +102,12 @@ export const LIBRARY: readonly Exercise[] = [
   e('kb_swing', 'Kettlebell swings', 'legs', 2, [10, 15, 20], 30, { equipment: ['kettlebell'], stress: ['back'], secPerRep: 2, tip: 'Snap your hips forward. Your arms just guide the bell.' }),
   e('kb_goblet_squat', 'Kettlebell goblet squats', 'legs', 2, [8, 12, 15], 25, { equipment: ['kettlebell'], stress: ['knees'] }),
   e('kb_row', 'Kettlebell rows', 'pull', 2, [8, 10, 12], 20, { equipment: ['kettlebell'], stress: ['back'] }),
-  e('kb_press', 'Kettlebell press', 'push', 2, [6, 8, 10], 15, { equipment: ['kettlebell'], stress: ['shoulders'] }),
+  e('kb_press', 'Kettlebell press', 'push', 2, [6, 8, 10], 15, { equipment: ['kettlebell'], stress: ['neck', 'shoulders'] }),
   // Cable machine
   e('cable_row', 'Seated cable row', 'pull', 2, [8, 10, 12], 20, { equipment: ['cables'] }),
   e('cable_pulldown', 'Lat pulldown', 'pull', 2, [8, 10, 12], 20, { equipment: ['cables'], stress: ['shoulders'] }),
   e('cable_pushdown', 'Triceps pushdown', 'push', 2, [10, 12, 15], 25, { equipment: ['cables'] }),
-  e('cable_crunch', 'Cable crunch', 'core', 2, [10, 12, 15], 25, { equipment: ['cables'] }),
+  e('cable_crunch', 'Cable crunch', 'core', 2, [10, 12, 15], 25, { stress: ['neck'], equipment: ['cables'] }),
 ]
 
 const BUILT_IN_BY_ID = new Map(LIBRARY.map((x) => [x.id, x]))
@@ -181,6 +181,6 @@ export const equipmentLabel = (id: Equipment): string => BUILT_IN_EQUIPMENT_LABE
 /** Id for a piece of equipment the user typed in. */
 export const customEquipmentId = (label: string): string => 'custom_' + (label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'item')
 export const LIMITATION_LABEL: Record<Limitation, string> = {
-  knees: 'Knees', wrists: 'Wrists', shoulders: 'Shoulders', back: 'Lower back',
+  knees: 'Knees', wrists: 'Wrists', shoulders: 'Shoulders', back: 'Lower back', neck: 'Neck',
 }
 export const FOCUS_LABEL = { push: 'Push', legs: 'Legs', pull: 'Pull', core: 'Core', mixed: 'All-round', full: 'Full body', upper: 'Upper body', lower: 'Lower body' } as const

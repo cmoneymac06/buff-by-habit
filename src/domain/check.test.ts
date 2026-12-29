@@ -20,8 +20,18 @@ describe('moves', () => {
   it('uses the saved choice, dropping moves that need lost equipment', () => {
     const s: CheckSetup = { id: 'a', userId: 'u', deviceId: 'd', createdAt: '2026-01-01', exerciseIds: ['pushup', 'pullup'] }
     expect(currentMoves([s], ['pullup_bar'])).toEqual(['pushup', 'pullup'])
-    expect(currentMoves([s], [])).toEqual(['pushup'])
+    // Fewer than two left: fall back to the starter list.
+    expect(currentMoves([s], [])).toEqual(['pushup', 'situp', 'squat'])
     expect(currentMoves([], [])).toEqual(['pushup', 'situp', 'squat'])
+  })
+})
+
+describe('limitations', () => {
+  it('leaves out moves that load a joint to go easy on', () => {
+    expect(suggestMoves([], 'intermediate', ['neck'])).toEqual(['pushup', 'plank', 'squat'])
+    expect(testableMoves([], ['neck'])).not.toContain('situp')
+    expect(testableMoves([], [])).toContain('situp')
+    expect(currentMoves([], [], 'intermediate', ['neck'])).not.toContain('situp')
   })
 })
 

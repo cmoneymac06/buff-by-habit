@@ -14,7 +14,7 @@ const weeks = CHECK_INTERVAL_DAYS / 7
 /** Pick 2 to 4 moves, read the safety line, start. */
 export function CheckStart({ app, onClose }: { app: AppState; onClose(): void }) {
   const [picked, setPicked] = useState<string[]>(app.checkMoves)
-  const options = testableMoves(app.preferences?.equipment ?? [])
+  const options = testableMoves(app.preferences?.equipment ?? [], app.preferences?.limitations ?? [])
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 4 ? p : [...p, id]))
   const minutes = app.evaluation.goal?.minutesPerWorkout ?? 20

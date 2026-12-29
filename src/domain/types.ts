@@ -60,7 +60,7 @@ export type Focus = 'push' | 'legs' | 'pull' | 'core'
 export type DayFocus = Focus | 'mixed' | 'full' | 'upper' | 'lower'
 /** Built-in ids (see exercises.ts) or the id of a piece of equipment the user added. */
 export type Equipment = string
-export type Limitation = 'knees' | 'wrists' | 'shoulders' | 'back'
+export type Limitation = 'knees' | 'wrists' | 'shoulders' | 'back' | 'neck'
 export type Level = 'beginner' | 'intermediate' | 'advanced'
 /** circuit: one set of each exercise per round. straight: all sets of one exercise, then the next. */
 export type WorkoutStyle = 'circuit' | 'straight'
