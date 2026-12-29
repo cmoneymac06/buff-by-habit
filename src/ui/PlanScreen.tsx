@@ -16,7 +16,7 @@ import { weightStep } from '../domain/weights'
 export const target = (p: { sets: number; reps: number }, ex?: Exercise) =>
   `${p.sets} × ${p.reps}${ex?.unit === 'seconds' ? ' sec' : ''}`
 
-const FOCUS_CHOICES: DayFocus[] = ['push', 'pull', 'legs', 'core', 'upper', 'lower', 'mixed', 'full']
+const FOCUS_CHOICES: DayFocus[] = ['push', 'pull', 'legs', 'core', 'cardio', 'upper', 'lower', 'mixed', 'full']
 
 function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
   day: PlanDay; app: AppState; onSave(d: PlanDay): void; onCancel(): void

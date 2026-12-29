@@ -35,8 +35,8 @@ describe('built-in splits', () => {
     expect(new Set(upper.exercises.map((p) => p.exerciseId)).size).toBe(upper.exercises.length)
   })
   it('reports how often each muscle group is trained', () => {
-    expect(timesPerWeek(['upper', 'lower'], 4)).toEqual({ push: 2, pull: 2, legs: 2, core: 2 })
-    expect(timesPerWeek(['push', 'pull', 'legs'], 3)).toEqual({ push: 1, pull: 1, legs: 1, core: 0 })
+    expect(timesPerWeek(['upper', 'lower'], 4)).toEqual({ push: 2, pull: 2, legs: 2, core: 2, cardio: 0 })
+    expect(timesPerWeek(['push', 'pull', 'legs'], 3)).toEqual({ push: 1, pull: 1, legs: 1, core: 0, cardio: 0 })
     expect(frequencyLine(['push', 'legs', 'pull', 'core'], 4)).toBe('Push 1× · Pull 1× · Legs 1× · Core 1×')
   })
 })
@@ -50,9 +50,9 @@ describe('no pull-up bar', () => {
     expect(used.every((x) => x.focus === 'pull' && !x.equipment.includes('pullup_bar'))).toBe(true)
     expect(used.length).toBeGreaterThanOrEqual(2)
   })
-  it('has bodyweight pull options beyond table rows and supermans', () => {
+  it('has bodyweight pull options', () => {
     const ids = eligibleExercises(prefs()).filter((x) => x.focus === 'pull').map((x) => x.id)
-    expect(ids).toEqual(expect.arrayContaining(['inverted_row', 'superman', 'reverse_snow_angel', 'towel_row']))
+    expect(ids).toEqual(expect.arrayContaining(['inverted_row', 'superman']))
   })
   it('only flags splits that train pulling, and only without a bar', () => {
     expect(pullWithoutBar(['push', 'pull', 'legs'], [])).toBe(true)

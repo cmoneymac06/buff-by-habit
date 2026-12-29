@@ -55,7 +55,9 @@ export interface Session extends RecordMeta {
   completed: boolean
 }
 
-export type Focus = 'push' | 'legs' | 'pull' | 'core'
+export type Focus = 'push' | 'legs' | 'pull' | 'core' | 'cardio'
+/** Body parts an exercise works. Used for finding and balancing, never for scheduling. */
+export type Muscle = 'chest' | 'shoulders' | 'triceps' | 'back' | 'biceps' | 'lower_back' | 'quads' | 'glutes' | 'hamstrings' | 'calves' | 'abs' | 'full_body'
 /** `mixed` = one of each focus; `full` = full-body variant. */
 export type DayFocus = Focus | 'mixed' | 'full' | 'upper' | 'lower'
 /** Built-in ids (see exercises.ts) or the id of a piece of equipment the user added. */
@@ -148,6 +150,10 @@ export interface CustomExercise extends RecordMeta {
   unit: 'reps' | 'seconds'
   /** A weight can be logged for it. */
   weighted: boolean
+  /** Body parts it works. Missing: the usual ones for its day type. */
+  muscles?: Muscle[]
+  /** Joints it is tough on, so it can be left out when the user goes easy on them. Missing: none. */
+  stress?: Limitation[]
   deleted?: boolean
 }
 

@@ -12,7 +12,7 @@ import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, late
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
 import { adjustOne, applyChoices, currentWeight, setPlannedWeight, type AdjustContext, type Choice } from '../domain/adjust'
-import type { ActiveTimer, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
+import type { Limitation, Muscle, ActiveTimer, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
 
@@ -30,6 +30,8 @@ export interface NewExercise {
   newEquipment: string[]
   unit: 'reps' | 'seconds'
   weighted: boolean
+  muscles?: Muscle[]
+  stress?: Limitation[]
 }
 
 export interface AppState {
@@ -323,6 +325,7 @@ export function useApp(repoOverride?: Repository): AppState {
       const rec: CustomExercise = {
         ...meta(profile), exerciseId: uuid(), name, focus: input.focus, equipment: ids,
         ...(Object.keys(labels).length ? { equipmentLabels: labels } : {}), unit: input.unit, weighted: input.weighted,
+        ...(input.muscles?.length ? { muscles: input.muscles } : {}), ...(input.stress?.length ? { stress: input.stress } : {}),
       }
       await repo.addCustomExercise(rec)
       setCustomRecords((prev) => [...prev, rec])

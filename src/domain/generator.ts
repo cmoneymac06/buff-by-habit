@@ -1,4 +1,4 @@
-import { allExercises, exerciseById, FOCUS_ORDER, type Exercise } from './exercises'
+import { allExercises, ALL_FOCUS, exerciseById, FOCUS_ORDER, type Exercise } from './exercises'
 import type { DayFocus, Focus, Level, PlanDay, PlannedExercise, PlanPreferences, WorkoutStyle } from './types'
 
 export const LEVEL_INDEX: Record<Level, 0 | 1 | 2> = { beginner: 0, intermediate: 1, advanced: 2 }
@@ -112,7 +112,7 @@ export function generateDay(
   newId: () => string = () => crypto.randomUUID(),
 ): PlanDay {
   const pool = eligibleExercises(prefs)
-  const ranked = Object.fromEntries(FOCUS_ORDER.map((f) => [f, rank(pool.filter((x) => x.focus === f), prefs)])) as Record<Focus, Exercise[]>
+  const ranked = Object.fromEntries(ALL_FOCUS.map((f) => [f, rank(pool.filter((x) => x.focus === f), prefs)])) as Record<Focus, Exercise[]>
   const n = exerciseCount(minutes)
   const style: WorkoutStyle = prefs.style ?? 'circuit'
 

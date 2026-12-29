@@ -11,6 +11,7 @@ export function focusSources(focus: DayFocus): Focus[] | null {
 }
 
 const ALL: Focus[] = ['push', 'pull', 'legs', 'core']
+const ALL_WITH_CARDIO: Focus[] = [...ALL, 'cardio']
 const trains = (focus: DayFocus): Focus[] => focusSources(focus) ?? ALL
 
 export interface BuiltInSplit {
@@ -66,18 +67,18 @@ export function recommendedSplit(daysPerWeek: number): BuiltInSplit {
 
 /** How many times a week each focus is trained by this cycle at this many days a week. */
 export function timesPerWeek(cycle: readonly DayFocus[], daysPerWeek: number): Record<Focus, number> {
-  const out: Record<Focus, number> = { push: 0, pull: 0, legs: 0, core: 0 }
+  const out: Record<Focus, number> = { push: 0, pull: 0, legs: 0, core: 0, cardio: 0 }
   if (cycle.length === 0) return out
   for (const f of cycle) for (const g of trains(f)) out[g] += daysPerWeek / cycle.length
-  for (const g of ALL) out[g] = Math.round(out[g] * 2) / 2
+  for (const g of ALL_WITH_CARDIO) out[g] = Math.round(out[g] * 2) / 2
   return out
 }
 
 /** "Push 2× · Pull 2× · Legs 2× · Core 1×" */
 export function frequencyLine(cycle: readonly DayFocus[], daysPerWeek: number): string {
   const t = timesPerWeek(cycle, daysPerWeek)
-  const label: Record<Focus, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core' }
-  return ALL.map((g) => `${label[g]} ${t[g]}×`).join(' · ')
+  const label: Record<Focus, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core', cardio: 'Cardio' }
+  return ALL_WITH_CARDIO.filter((g) => g !== 'cardio' || t.cardio > 0).map((g) => `${label[g]} ${t[g]}×`).join(' · ')
 }
 
 /** True when this cycle trains pulling and the user has no bar, so the pull work is rows and similar. */
@@ -91,12 +92,12 @@ export interface CoverageNote { text: string }
 export function coverageCheck(days: readonly PlanDay[]): CoverageNote[] {
   const notes: CoverageNote[] = []
   if (days.length === 0) return notes
-  const sets: Record<Focus, number> = { push: 0, pull: 0, legs: 0, core: 0 }
+  const sets: Record<Focus, number> = { push: 0, pull: 0, legs: 0, core: 0, cardio: 0 }
   for (const d of days) for (const p of d.exercises) {
     const ex = exerciseById(p.exerciseId)
     if (ex) sets[ex.focus] += p.sets
   }
-  const names: Record<Focus, string> = { push: 'pushing', pull: 'pulling', legs: 'leg work', core: 'core' }
+  const names: Record<Focus, string> = { push: 'pushing', pull: 'pulling', legs: 'leg work', core: 'core', cardio: 'cardio' }
   for (const g of ALL) if (sets[g] === 0) notes.push({ text: `Nothing here trains ${names[g]}. Add an exercise or a day for it.` })
   if (sets.push > 0 && sets.pull > 0) {
     if (sets.pull < sets.push * 0.6) notes.push({ text: 'Pushing outweighs pulling. Add some pulling to keep your shoulders balanced.' })
