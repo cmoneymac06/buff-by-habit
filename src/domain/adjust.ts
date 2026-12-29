@@ -29,6 +29,12 @@ export function currentWeight(p: PlannedExercise, ctx: AdjustContext): number | 
   return w > 0 ? w : null
 }
 
+/** Sets the weight the next workout starts at. Zero or less clears it. */
+export function setPlannedWeight(p: PlannedExercise, weight: number, unit: WeightUnit): PlannedExercise {
+  const { weight: _w, weightUnit: _u, ...rest } = p
+  return weight > 0 && isWeighted(exerciseById(p.exerciseId)) ? { ...rest, weight, weightUnit: unit } : rest
+}
+
 /** The planned exercise after one adjustment. Returns it unchanged when the adjustment doesn't apply. */
 export function adjustOne(day: PlanDay, p: PlannedExercise, action: Choice | 'lessReps', ctx: AdjustContext): PlannedExercise {
   const ex = exerciseById(p.exerciseId)
@@ -58,6 +64,8 @@ export function adjustOne(day: PlanDay, p: PlannedExercise, action: Choice | 'le
 export interface AdjustRow {
   exerciseId: string
   name: string
+  /** A weight can be set for it. */
+  weighted: boolean
   /** What it is now, e.g. "3×8 · 95 lb". */
   now: string
   /** Which choices apply to this exercise. */
@@ -94,6 +102,7 @@ export function adjustRows(day: PlanDay, sg: Suggestion | undefined, ctx: Adjust
     return [{
       exerciseId: p.exerciseId,
       name: ex.name,
+      weighted: isWeighted(ex),
       now: `${sets(p, ex.unit)}${w !== null ? ` · ${wText(w)}` : ''}`,
       can,
       suggested,

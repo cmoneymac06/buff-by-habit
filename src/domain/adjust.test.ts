@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adjustOne, adjustRows, applyChoices, currentWeight, type AdjustContext } from './adjust'
+import { adjustOne, adjustRows, applyChoices, currentWeight, setPlannedWeight, type AdjustContext } from './adjust'
 import type { PlanDay, Session, SessionDetail } from './types'
 
 const prefs = { equipment: ['dumbbells', 'bench'], level: 'intermediate' as const, limitations: [], favorites: [], avoid: [] }
@@ -66,4 +66,16 @@ describe('rows', () => {
     expect(rows[0].now).toBe('3×8 · 30 lb')
     expect(rows[0].next.weight).toBe('35 lb')
   })
+})
+
+describe('set weight', () => {
+  it('sets a starting weight even with nothing logged, and clears it at zero', () => {
+    const none = ctx({ sessions: [], details: [] })
+    const set = setPlannedWeight(day.exercises[0], 45, 'lb')
+    expect(set).toMatchObject({ weight: 45, weightUnit: 'lb' })
+    expect(currentWeight(set, none)).toBe(45)
+    expect(adjustOne(day, set, 'weight', none).weight).toBe(50)
+    expect(setPlannedWeight(set, 0, 'lb').weight).toBeUndefined()
+  })
+  it('ignores bodyweight exercises', () => expect(setPlannedWeight(day.exercises[2], 20, 'lb').weight).toBeUndefined())
 })

@@ -54,13 +54,26 @@ export function AdjustPanel({ app, dayId }: { app: AppState; dayId: string }) {
 /** Workouts tab: tap an exercise, then nudge its reps or weight right away. */
 export function QuickAdjust({ app, day, exerciseId }: { app: AppState; day: PlanDay; exerciseId: string }) {
   const row = adjustRows(day, undefined, app.adjustContext).find((r) => r.exerciseId === exerciseId)
-  if (!row) return null
+  const planned = day.exercises.find((p) => p.exerciseId === exerciseId)
+  const [text, setText] = useState('')
+  if (!row || !planned) return null
+  const unit = app.adjustContext.weightUnit
   const go = (a: 'lessReps' | 'reps' | 'weight') => void app.adjustExercise(day.id, exerciseId, a)
+  const n = parseFloat(text)
   return (
-    <div className="seg quick">
-      <button type="button" onClick={() => go('lessReps')}>− Reps</button>
-      <button type="button" disabled={!row.can.reps} onClick={() => go('reps')}>+ Reps</button>
-      <button type="button" disabled={!row.can.weight} onClick={() => go('weight')}>+ Weight</button>
+    <div className="quick-wrap">
+      <div className="seg quick">
+        <button type="button" onClick={() => go('lessReps')}>− Reps</button>
+        <button type="button" disabled={!row.can.reps} onClick={() => go('reps')}>+ Reps</button>
+        {row.weighted && <button type="button" disabled={!row.can.weight} onClick={() => go('weight')}>+ Weight</button>}
+      </div>
+      {row.weighted && (
+        <div className="weight-set">
+          <input aria-label={`Starting weight in ${unit}`} inputMode="decimal" placeholder={`Weight (${unit})`} value={text} onChange={(e) => setText(e.target.value)} />
+          <button type="button" className="btn" disabled={!(n > 0)} onClick={() => { void app.setExerciseWeight(day.id, exerciseId, n); setText('') }}>Set weight</button>
+        </div>
+      )}
+      {row.weighted && !row.can.weight && <small className="muted">No weight yet. Type what you use, or enter it during your next workout.</small>}
     </div>
   )
 }

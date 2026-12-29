@@ -12,7 +12,7 @@ import { BUILT_IN_SPLITS, builtInById, currentSavedSplits, daysFromBuiltIn, late
 import { evaluate, type Evaluation } from '../domain/streak'
 import { completionInstantMs, elapsedSeconds, isComplete, pause, resume, startTimer } from '../domain/timer'
 import * as chk from '../domain/check'
-import { adjustOne, applyChoices, currentWeight, type AdjustContext, type Choice } from '../domain/adjust'
+import { adjustOne, applyChoices, currentWeight, setPlannedWeight, type AdjustContext, type Choice } from '../domain/adjust'
 import type { ActiveTimer, CheckResult, CheckSetup, CustomExercise, VarietyEvent, Focus, GoalVersion, PlanDay, DayFocus, PlanPreferences, PlanVersion, Profile, SavedSplit, Session, SessionDetail, Weekday } from '../domain/types'
 import { IdbRepository } from '../storage/idbRepository'
 import type { Repository } from '../storage/repository'
@@ -89,6 +89,8 @@ export interface AppState {
   adjustDay(dayId: string, choices: Record<string, Choice>): Promise<void>
   /** Nudges a single exercise: fewer or more reps, or more weight. */
   adjustExercise(dayId: string, exerciseId: string, action: 'lessReps' | 'reps' | 'weight'): Promise<void>
+  /** Sets the weight an exercise starts at, any time (first time included). */
+  setExerciseWeight(dayId: string, exerciseId: string, weight: number): Promise<void>
   /** What the adjust controls need to work out each choice. */
   adjustContext: AdjustContext
   completeExercise(): Promise<void>
@@ -408,6 +410,16 @@ export function useApp(repoOverride?: Repository): AppState {
     [plan, addPlan, adjustContext],
   )
 
+  const setExerciseWeight = useCallback(
+    async (dayId: string, exerciseId: string, weight: number) => {
+      if (!plan) return
+      const unit = adjustContext.weightUnit
+      const days = plan.days.map((d) => (d.id === dayId ? { ...d, exercises: d.exercises.map((p) => (p.exerciseId === exerciseId ? setPlannedWeight(p, weight, unit) : p)) } : d))
+      await addPlan(days, 'edited', plan.basis, plan)
+    },
+    [plan, addPlan, adjustContext],
+  )
+
   const answerEasyWeek = useCallback(
     async (yes: boolean) => {
       if (!plan) return
@@ -651,7 +663,7 @@ export function useApp(repoOverride?: Repository): AppState {
     exportBackup, importBackup,
     customExercises, addCustomExercise, deleteCustomExercise,
     savedSplits, switchSplit, saveCurrentAsSplit, renameSavedSplit, deleteSavedSplit, buildDay,
-    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, adjustDay, adjustExercise, adjustContext, completeExercise, skipExercise, setWeight,
+    savePreferences, regeneratePlan, savePlanDays, acceptSuggestion, adjustDay, adjustExercise, setExerciseWeight, adjustContext, completeExercise, skipExercise, setWeight,
     setupGoal, changeGoal, startWorkout, pauseTimer, resumeTimer, finishTimer, discardTimer,
     checkResults, checkMoves, checkStatus, checkPrompt, startCheck, checkBeginTests, checkLog, checkNextTest,
   }
