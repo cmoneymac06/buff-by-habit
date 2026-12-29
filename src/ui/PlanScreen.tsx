@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { equipmentLabel, exerciseById, FOCUS_LABEL, type Exercise } from '../domain/exercises'
+import { equipmentLabel, exerciseById, FOCUS_LABEL, isWeighted, type Exercise } from '../domain/exercises'
 import { estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
 import type { DayFocus, PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
 import type { AppState } from '../state/useApp'
@@ -11,6 +11,7 @@ import { ExerciseForm } from './ExerciseForm'
 import { ExercisePicker } from './ExercisePicker'
 import { VarietyCard } from './VarietyCard'
 import { adjustRows } from '../domain/adjust'
+import { weightStep } from '../domain/weights'
 
 export const target = (p: { sets: number; reps: number }, ex?: Exercise) =>
   `${p.sets} × ${p.reps}${ex?.unit === 'seconds' ? ' sec' : ''}`
@@ -30,10 +31,13 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
   // The exercise being edited. The first starts open so the pattern is clear.
   const [open, setOpen] = useState<number | null>(0)
   const level = app.preferences?.level ?? 'intermediate'
+  const unit = app.preferences?.weightUnit ?? 'lb'
+  const step = weightStep(unit)
+  const setW = (w: number): Partial<PlannedExercise> => (w > 0 ? { weight: w, weightUnit: unit } : { weight: undefined, weightUnit: undefined })
   const patch = (i: number, p: Partial<PlannedExercise>) => setItems(items.map((x, idx) => (idx === i ? { ...x, ...p } : x)))
   const swap = (i: number, id: string) => {
     const ex = exerciseById(id)!
-    patch(i, { exerciseId: id, reps: ex.baseReps[LEVEL_INDEX[level]] })
+    patch(i, { exerciseId: id, reps: ex.baseReps[LEVEL_INDEX[level]], weight: undefined, weightUnit: undefined })
   }
 
   // Add the chosen exercise to the day, or put it in place of the one being changed.
@@ -105,7 +109,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
           return (
             <button className="ed-line" key={`${p.exerciseId}-${i}`} aria-label={`Edit ${ex?.name ?? 'exercise'}`} onClick={() => setOpen(i)}>
               <span>{ex?.name}</span>
-              <span><small className="muted">{target(p, ex)}</small> <b className="edit-cue">Edit ›</b></span>
+              <span><small className="muted">{target(p, ex)}{p.weight ? ` · ${p.weight} ${p.weightUnit ?? 'lb'}` : ''}</small> <b className="edit-cue">Edit ›</b></span>
             </button>
           )
         }
@@ -128,6 +132,19 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
                 <button aria-label="More reps" onClick={() => patch(i, { reps: Math.min(200, p.reps + (ex?.unit === 'seconds' ? 5 : 1)) })}>+</button>
               </div>
             </div>
+            {isWeighted(ex) && (
+              <div className="weight-row">
+                <span className="label">Starting weight</span>
+                <div className="mini-step weight">
+                  <button aria-label="Less weight" onClick={() => patch(i, setW(Math.max(0, (p.weight ?? 0) - step)))}>−</button>
+                  <input aria-label={`Weight in ${unit}`} inputMode="decimal" placeholder="Weight" value={p.weight ?? ''}
+                    onChange={(e) => { const n = parseFloat(e.target.value); patch(i, setW(Number.isFinite(n) && n > 0 ? n : 0)) }} />
+                  <span className="muted">{unit}</span>
+                  <button aria-label="More weight" onClick={() => patch(i, setW((p.weight ?? 0) + step))}>+</button>
+                </div>
+                <small className="muted">Your workout starts here, then remembers what you lift.</small>
+              </div>
+            )}
           </div>
         )
       })}
