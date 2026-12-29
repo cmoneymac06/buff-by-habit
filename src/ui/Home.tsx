@@ -6,10 +6,9 @@ import { homeAlert, neededRestDays } from '../domain/tierView'
 import type { Weekday } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { Flame } from './Flame'
-import { CheckPrompt } from './Check'
 import { TierDetail } from './TierDetail'
 
-export function Home({ app, onStart, onOpenPlan, onCheck }: { app: AppState; onStart(): void; onOpenPlan(): void; onCheck(): void }) {
+export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): void; onOpenPlan(): void }) {
   const [detail, setDetail] = useState<TierId | null>(null)
   const { evaluation: ev, today } = app
   const cw = ev.currentWeek
@@ -63,8 +62,6 @@ export function Home({ app, onStart, onOpenPlan, onCheck }: { app: AppState; onS
           })}
         </div>
       </section>
-
-      <CheckPrompt app={app} onStart={onCheck} />
 
       <button className="btn primary big" onClick={onStart} disabled={!!app.timer}>
         {todayDone ? 'Another workout' : `Start ${goal.minutesPerWorkout}-minute workout`}

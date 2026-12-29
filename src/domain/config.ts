@@ -30,13 +30,6 @@ export const EXTRA_DAY_MULTIPLIER = 1.25
 /** Total time a timer may be paused before the clock resumes on its own. */
 export const MAX_PAUSE_MS = 5 * 60 * 1000
 
-/** Days between fitness checks. A check can't be started again before this. */
-export const CHECK_INTERVAL_DAYS = 28
-/** Rest between two max tests. */
-export const CHECK_REST_SECONDS = 120
-
 /** Shortest workout a goal may use. */
 export const MIN_WORKOUT_MINUTES = 10
 export const MAX_WORKOUT_MINUTES = 180
-/** Length of the warm-up before a Benchmark Test. */
-export const CHECK_WARMUP_SECONDS = 180

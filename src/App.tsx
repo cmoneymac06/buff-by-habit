@@ -3,7 +3,6 @@ import { levelInfo } from './domain/xp'
 import { useApp } from './state/useApp'
 import { useMilestoneQueue } from './state/useMilestones'
 import { RestoreButton } from './ui/Backup'
-import { CheckScreen, CheckStart } from './ui/Check'
 import { askNotifyPermission } from './ui/feedback'
 import { Celebration } from './ui/Celebration'
 import { Goals } from './ui/Goals'
@@ -38,7 +37,6 @@ export default function App() {
     try { return localStorage.getItem(INTRO_KEY) === '1' } catch { return false }
   })
   const [replayIntro, setReplayIntro] = useState(false)
-  const [checkSetup, setCheckSetup] = useState(false)
   const finishIntro = () => {
     try { localStorage.setItem(INTRO_KEY, '1') } catch { /* ignore */ }
     setIntroSeen(true)
@@ -123,8 +121,8 @@ export default function App() {
         </button>
       </header>
       <main>
-        {tab === 'home' && <Home app={app} onStart={() => start(false)} onOpenPlan={() => setTab('workouts')} onCheck={() => setCheckSetup(true)} />}
-        {tab === 'goals' && <Goals app={app} onCheck={() => setCheckSetup(true)} />}
+        {tab === 'home' && <Home app={app} onStart={() => start(false)} onOpenPlan={() => setTab('workouts')} />}
+        {tab === 'goals' && <Goals app={app} />}
         {tab === 'workouts' && <PlanScreen app={app} onTimerOnly={() => start(true)} onStartDay={(id) => start(false, id)} />}
         {tab === 'me' && <Me app={app} onShowIntro={() => setReplayIntro(true)} />}
       </main>
@@ -137,8 +135,7 @@ export default function App() {
         <ReadyScreen day={readyDay} minutes={ev.goal?.minutesPerWorkout ?? 20} easy={app.variety.easyWeek} onStart={() => void begin(false, readyDay.id)} onBack={() => setReady(null)} />
       )}
       {replayIntro && <Intro last="Done" onDone={finishIntro} />}
-      {checkSetup && !timerOpen && <CheckStart app={app} onClose={() => setCheckSetup(false)} />}
-      {timerOpen && !showCompletion && (app.timer?.check ? <CheckScreen app={app} onClose={() => setShowTimer(false)} /> : <TimerScreen app={app} onClose={() => setShowTimer(false)} />)}
+      {timerOpen && !showCompletion && <TimerScreen app={app} onClose={() => setShowTimer(false)} />}
       {showCompletion && <CompletionScreen app={app} onClose={() => setShowTimer(false)} />}
       {celebrating && first && (
         <Celebration key={first.id} milestone={first} xpBefore={xpBefore} streakDays={ev.streakDays} onDone={() => markSeen(first.id)} />
