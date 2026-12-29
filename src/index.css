@@ -240,3 +240,13 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .weight-set { display: flex; gap: 8px; }
 .weight-set input { flex: 1; min-width: 0; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 .weight-set .btn { padding: 10px 14px; }
+
+/* Preferences groups */
+.pref-section { border: 1px solid var(--line); border-radius: 14px; background: var(--card); margin-top: 10px; }
+.pref-section.open { border-color: #ff7a2f66; }
+.pref-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px; cursor: pointer; }
+.pref-title { font-weight: 700; font-size: 16px; }
+.pref-summary { flex: 1; text-align: right; color: var(--muted); font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pref-section.open .pref-head b { margin-left: auto; }
+.pref-head b { color: var(--accent); font-size: 18px; }
+.pref-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }

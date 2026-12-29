@@ -284,7 +284,6 @@ export function PlanScreen({ app, onTimerOnly, onStartDay }: { app: AppState; on
       </div>
       <div className="card">
         <div className="row" style={{ marginTop: 0 }}>
-          <button className="btn" onClick={() => setPrefsOpen(true)}>Preferences</button>
           <button className="btn" onClick={() => setConfirmRegen(true)}>Reset plan</button>
         </div>
         {confirmRegen && (

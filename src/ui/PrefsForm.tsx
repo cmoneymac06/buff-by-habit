@@ -41,6 +41,24 @@ function equipmentGroups() {
   return [...groups, ...(other.length ? [{ label: 'Other', items: other }] : [])].filter((g) => g.items.length)
 }
 
+/** Shortens a list for a summary line: first two, then "+N". */
+const summarize = (xs: string[]) => (xs.length <= 3 ? xs.join(', ') : `${xs.slice(0, 2).join(', ')} +${xs.length - 2}`)
+
+/** A group that opens on tap. Shows a one-line summary while closed, and only one is open at a time. */
+function Section({ id, title, summary, openId, setOpenId, children }: { id: string; title: string; summary: string; openId: string | null; setOpenId(v: string | null): void; children: React.ReactNode }) {
+  const open = openId === id
+  return (
+    <div className={open ? 'pref-section open' : 'pref-section'}>
+      <button type="button" className="pref-head" aria-expanded={open} onClick={() => setOpenId(open ? null : id)}>
+        <span className="pref-title">{title}</span>
+        <span className="pref-summary">{open ? '' : summary}</span>
+        <b aria-hidden>{open ? '⌃' : '⌄'}</b>
+      </button>
+      {open && <div className="pref-body">{children}</div>}
+    </div>
+  )
+}
+
 export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip, onCancel }: Props) {
   const [equipment, setEquipment] = useState<Equipment[]>(initial?.equipment ?? [])
   const [level, setLevel] = useState<Level>(initial?.level ?? 'intermediate')
@@ -49,9 +67,8 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
   const [limitations, setLimitations] = useState<Limitation[]>(initial?.limitations ?? [])
   const [favorites, setFavorites] = useState<string[]>(initial?.favorites ?? [])
   const [avoid, setAvoid] = useState<string[]>(initial?.avoid ?? [])
-  // Extras stay tucked away unless the user has already changed them.
-  const hasExtras = (initial?.limitations.length ?? 0) + (initial?.favorites.length ?? 0) + (initial?.avoid.length ?? 0) > 0 || initial?.style === 'straight' || initial?.weightUnit === 'kg'
-  const [more, setMore] = useState(hasExtras)
+  // One group open at a time. A first-time user starts on equipment; someone editing sees every group's summary.
+  const [openId, setOpenId] = useState<string | null>(initial ? null : 'equipment')
 
   // What could be picked as a favorite: doable with this equipment/level/limits.
   const doable = useMemo(
@@ -77,88 +94,85 @@ export function PrefsForm({ title, intro, submitLabel, initial, onSubmit, onSkip
       <h2>{title}</h2>
       <p className="muted">{intro}</p>
 
-      <span className="label">Equipment you have</span>
-      <div className="chips"><span className="chip fixed">Bodyweight (always)</span></div>
-      {equipmentGroups().map((g) => (
-        <div key={g.label} className="equip-group">
-          <span className="sublabel">{g.label}</span>
-          <div className="chips">
-            {g.items.map((q) => (
-              <button key={q} type="button" className={equipment.includes(q) ? 'chip on' : 'chip'} aria-pressed={equipment.includes(q)} onClick={() => setEquipment(toggle(equipment, q))}>
-                {equipmentLabel(q)}
-              </button>
-            ))}
+      <Section id="equipment" title="Equipment" summary={summarize(['Bodyweight', ...equipment.map(equipmentLabel)])} openId={openId} setOpenId={setOpenId}>
+        <div className="chips"><span className="chip fixed">Bodyweight (always)</span></div>
+        {equipmentGroups().map((g) => (
+          <div key={g.label} className="equip-group">
+            <span className="sublabel">{g.label}</span>
+            <div className="chips">
+              {g.items.map((q) => (
+                <button key={q} type="button" className={equipment.includes(q) ? 'chip on' : 'chip'} aria-pressed={equipment.includes(q)} onClick={() => setEquipment(toggle(equipment, q))}>
+                  {equipmentLabel(q)}
+                </button>
+              ))}
+            </div>
           </div>
+        ))}
+        {equipment.includes('bench') && !['dumbbells', 'barbell', 'smith_machine'].some((q) => equipment.includes(q)) && (
+          <p className="hint">A bench needs weights to use. Add dumbbells, a barbell or a Smith machine.</p>
+        )}
+      </Section>
+
+      <Section id="level" title="Fitness level" summary={LEVELS.find((l) => l.id === level)?.label ?? ''} openId={openId} setOpenId={setOpenId}>
+        <div className="levels">
+          {LEVELS.map((l) => (
+            <button key={l.id} type="button" className={level === l.id ? 'level on' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>
+              <b>{l.label}</b>
+              <small>{l.hint}</small>
+            </button>
+          ))}
         </div>
-      ))}
-      {equipment.includes('bench') && !['dumbbells', 'barbell', 'smith_machine'].some((q) => equipment.includes(q)) && (
-        <p className="hint">A bench needs weights to use. Add dumbbells, a barbell or a Smith machine.</p>
-      )}
+      </Section>
 
-      <span className="label">Fitness level</span>
-      <div className="levels">
-        {LEVELS.map((l) => (
-          <button key={l.id} type="button" className={level === l.id ? 'level on' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>
-            <b>{l.label}</b>
-            <small>{l.hint}</small>
-          </button>
-        ))}
-      </div>
+      <Section id="easy" title="Take it easy on" summary={limitations.length ? summarize(limitations.map((l) => LIMITATION_LABEL[l])) : 'Nothing'} openId={openId} setOpenId={setOpenId}>
+        <div className="chips">
+          {(Object.keys(LIMITATION_LABEL) as Limitation[]).map((l) => (
+            <button key={l} type="button" className={limitations.includes(l) ? 'chip on' : 'chip'} aria-pressed={limitations.includes(l)} onClick={() => setLimitations(toggle(limitations, l))}>
+              {LIMITATION_LABEL[l]}
+            </button>
+          ))}
+        </div>
+        <p className="hint">Exercises that load these joints are left out.</p>
+      </Section>
 
-      <button type="button" className="btn ghost more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
-        {more ? '‹ Fewer options' : 'More options ›'}
-      </button>
-      {!more && <p className="hint" style={{ margin: '4px 0 0' }}>Workout style, joints to go easy on, favorite and excluded exercises.</p>}
-      {more && (
-        <>
-      <span className="label">Workout style</span>
-      <div className="levels two">
-        {STYLES.map((o) => (
-          <button key={o.id} type="button" className={style === o.id ? 'level on' : 'level'} aria-pressed={style === o.id} onClick={() => setStyle(o.id)}>
-            <b>{o.label}</b>
-            <small>{o.hint}</small>
-          </button>
-        ))}
-      </div>
+      <Section id="style" title="Workout style and units" summary={`${STYLES.find((o) => o.id === style)?.label} · ${weightUnit}`} openId={openId} setOpenId={setOpenId}>
+        <div className="levels two">
+          {STYLES.map((o) => (
+            <button key={o.id} type="button" className={style === o.id ? 'level on' : 'level'} aria-pressed={style === o.id} onClick={() => setStyle(o.id)}>
+              <b>{o.label}</b>
+              <small>{o.hint}</small>
+            </button>
+          ))}
+        </div>
+        <span className="sublabel">Weight unit</span>
+        <div className="seg-toggle" role="group" aria-label="Weight unit">
+          <button type="button" className={weightUnit === 'lb' ? 'on' : ''} onClick={() => setWeightUnit('lb')}>lb</button>
+          <button type="button" className={weightUnit === 'kg' ? 'on' : ''} onClick={() => setWeightUnit('kg')}>kg</button>
+        </div>
+      </Section>
 
-      <span className="label">Weight unit</span>
-      <div className="seg-toggle" role="group" aria-label="Weight unit">
-        <button type="button" className={weightUnit === 'lb' ? 'on' : ''} onClick={() => setWeightUnit('lb')}>lb</button>
-        <button type="button" className={weightUnit === 'kg' ? 'on' : ''} onClick={() => setWeightUnit('kg')}>kg</button>
-      </div>
+      <Section id="likes" title="Favorite exercises" summary={favorites.length ? `${favorites.length} picked` : 'None'} openId={openId} setOpenId={setOpenId}>
+        <div className="chips">
+          {doable.map((x) => (
+            <button key={x.id} type="button" className={favorites.includes(x.id) ? 'chip on' : 'chip'} aria-pressed={favorites.includes(x.id)}
+              onClick={() => { setFavorites(toggle(favorites, x.id)); setAvoid(avoid.filter((a) => a !== x.id)) }}>
+              {x.name}
+            </button>
+          ))}
+        </div>
+        <p className="hint">Favorites are picked first when building your plan.</p>
+      </Section>
 
-      <span className="label">Take it easy on</span>
-      <div className="chips">
-        {(Object.keys(LIMITATION_LABEL) as Limitation[]).map((l) => (
-          <button key={l} type="button" className={limitations.includes(l) ? 'chip on' : 'chip'} aria-pressed={limitations.includes(l)} onClick={() => setLimitations(toggle(limitations, l))}>
-            {LIMITATION_LABEL[l]}
-          </button>
-        ))}
-      </div>
-      <p className="hint">Exercises that load these joints are left out.</p>
-
-      <span className="label">Exercises you like</span>
-      <div className="chips">
-        {doable.map((x) => (
-          <button key={x.id} type="button" className={favorites.includes(x.id) ? 'chip on' : 'chip'} aria-pressed={favorites.includes(x.id)}
-            onClick={() => { setFavorites(toggle(favorites, x.id)); setAvoid(avoid.filter((a) => a !== x.id)) }}>
-            {x.name}
-          </button>
-        ))}
-      </div>
-      <p className="hint">Favorites are picked first when building your plan.</p>
-
-      <span className="label">Never include</span>
-      <div className="chips">
-        {owned.map((x) => (
-          <button key={x.id} type="button" className={avoid.includes(x.id) ? 'chip bad-on' : 'chip'} aria-pressed={avoid.includes(x.id)}
-            onClick={() => { setAvoid(toggle(avoid, x.id)); setFavorites(favorites.filter((f) => f !== x.id)) }}>
-            {x.name} <small>{FOCUS_LABEL[x.focus]}</small>
-          </button>
-        ))}
-      </div>
-        </>
-      )}
+      <Section id="never" title="Never include" summary={avoid.length ? `${avoid.length} left out` : 'None'} openId={openId} setOpenId={setOpenId}>
+        <div className="chips">
+          {owned.map((x) => (
+            <button key={x.id} type="button" className={avoid.includes(x.id) ? 'chip bad-on' : 'chip'} aria-pressed={avoid.includes(x.id)}
+              onClick={() => { setAvoid(toggle(avoid, x.id)); setFavorites(favorites.filter((f) => f !== x.id)) }}>
+              {x.name} <small>{FOCUS_LABEL[x.focus]}</small>
+            </button>
+          ))}
+        </div>
+      </Section>
 
       <div className="row">
         {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}

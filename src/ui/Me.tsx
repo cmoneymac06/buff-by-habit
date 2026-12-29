@@ -3,10 +3,12 @@ import { formatKey, WEEKDAY_SHORT } from '../domain/dates'
 import type { AppState } from '../state/useApp'
 import { BackupCard } from './Backup'
 import { History } from './History'
+import { PrefsForm } from './PrefsForm'
 import { GoalForm } from './Setup'
 
 export function Me({ app, onShowIntro }: { app: AppState; onShowIntro?(): void }) {
   const [editing, setEditing] = useState(false)
+  const [prefsOpen, setPrefsOpen] = useState(false)
   const goal = app.pendingGoal ?? app.evaluation.goal
   if (!goal) return null
 
@@ -25,6 +27,19 @@ export function Me({ app, onShowIntro }: { app: AppState; onShowIntro?(): void }
     )
   }
 
+  if (prefsOpen) {
+    return (
+      <PrefsForm
+        title="Workout preferences"
+        intro="Equipment, level, joints to go easy on and more. Saving rebuilds your plan, so any edits to your days are replaced."
+        submitLabel="Save and update plan"
+        initial={app.preferences ?? undefined}
+        onSubmit={async (p) => { await app.savePreferences(p); setPrefsOpen(false) }}
+        onCancel={() => setPrefsOpen(false)}
+      />
+    )
+  }
+
   const current = app.evaluation.goal
   return (
     <div className="stack">
@@ -37,6 +52,11 @@ export function Me({ app, onShowIntro }: { app: AppState; onShowIntro?(): void }
         {app.pendingGoal && (
           <p className="note">New goal ({app.pendingGoal.plannedWeekdays.length} days × {app.pendingGoal.minutesPerWorkout} min) starts {formatKey(app.pendingGoal.effectiveFrom)}.</p>
         )}
+      </section>
+      <section className="card">
+        <h3>Workout preferences</h3>
+        <p className="hint" style={{ marginTop: 6 }}>Equipment, fitness level, joints to take it easy on, favorite exercises.</p>
+        <button className="btn" onClick={() => setPrefsOpen(true)}>Edit preferences</button>
       </section>
       <BackupCard app={app} />
       <History app={app} />
