@@ -245,6 +245,6 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .rank-level { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
 .bar-track.wide { width: 100%; }
 .streak-line { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-weight: 600; font-size: 14px; }
-.shields { font-size: 14px; letter-spacing: 1px; white-space: nowrap; } .shields .gone { opacity: .25; filter: grayscale(1); } .shields.risk { animation: pulse 1s infinite; }
 .rank-card { text-align: center; } .rank-card .bar-track { margin-top: 8px; }
 .mult { color: var(--accent); }
+.shields { display: inline-flex; gap: 4px; align-items: center; } .shield { fill: #4cd0ff; } .shield.gone { opacity: .22; } .shields.risk { animation: pulse 1s infinite; }

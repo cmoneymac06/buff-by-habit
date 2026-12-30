@@ -1,3 +1,4 @@
+import { Shields } from './Shields'
 import { useState } from 'react'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -23,7 +24,7 @@ const SLIDES = [
     body: 'Hit your weekly number to build a streak bonus. Miss a week and a shield protects it.',
     art: (
       <div className="intro-grow">
-        <div className="intro-hearts">🛡 🛡 🛡</div>
+        <div className="intro-hearts"><Shields left={3} total={3} size={36} /></div>
         <div className="intro-tiers"><span>Week ✓</span><span>Month ✓</span><span>Quarter ✓</span><span>Year ✓</span></div>
       </div>
     ),
