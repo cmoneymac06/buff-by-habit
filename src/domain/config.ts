@@ -3,26 +3,28 @@ export type TierId = 'week' | 'month' | 'quarter' | 'year'
 export interface TierConfig {
   id: TierId
   label: string
-  /** Weeks in one window of this tier. */
+  /** Weeks in a row of hitting the weekly number that earn this achievement (again every this many). */
   spanWeeks: number
-  /** The tier run resets when this many misses land in the current window. */
-  resetAtMisses: number
-  /** Added to the XP multiplier while this tier's streak is active. */
-  xpBonus: number
-  /** One-off XP awarded each time this tier is completed. Not multiplied. */
+  /** One-off XP awarded each time this achievement is earned. Not multiplied. */
   milestoneXp: number
 }
 
-/**
- * Tunable rules. Everything about "how forgiving is it" lives here.
- * A "miss" is one workout short of the weekly quota at the end of a week.
- */
+/** Achievements earned by a streak of clean weeks. They are never lost. */
 export const DEFAULT_TIERS: readonly TierConfig[] = [
-  { id: 'week', label: 'Week', spanWeeks: 1, resetAtMisses: 1, xpBonus: 0.2, milestoneXp: 100 },
-  { id: 'month', label: 'Month', spanWeeks: 4, resetAtMisses: 3, xpBonus: 0.3, milestoneXp: 400 },
-  { id: 'quarter', label: 'Quarter', spanWeeks: 13, resetAtMisses: 6, xpBonus: 0.5, milestoneXp: 1500 },
-  { id: 'year', label: 'Year', spanWeeks: 52, resetAtMisses: 12, xpBonus: 1.0, milestoneXp: 6000 },
+  { id: 'week', label: 'Week', spanWeeks: 1, milestoneXp: 100 },
+  { id: 'month', label: 'Month', spanWeeks: 4, milestoneXp: 400 },
+  { id: 'quarter', label: 'Quarter', spanWeeks: 13, milestoneXp: 1500 },
+  { id: 'year', label: 'Year', spanWeeks: 52, milestoneXp: 6000 },
 ]
+
+/** The streak multiplier: starts at x1.0, and a clean week adds a step, up to the cap. */
+export const MULTIPLIER_STEP = 0.1
+export const MULTIPLIER_MAX = 1.5
+/** Steps lost when a week is missed and no shield is left. */
+export const MULTIPLIER_DROP_STEPS = 2
+/** Shields cover a missed week. A clean week earns one back. */
+export const MAX_SHIELDS = 3
+export const START_SHIELDS = 3
 
 export const BASE_XP = 100
 /** Multiplier for workout days beyond the weekly quota. */

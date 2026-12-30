@@ -5,7 +5,7 @@ import { useMilestoneQueue } from './state/useMilestones'
 import { RestoreButton } from './ui/Backup'
 import { askNotifyPermission } from './ui/feedback'
 import { Celebration } from './ui/Celebration'
-import { Goals } from './ui/Goals'
+import { Progress } from './ui/Progress'
 import { Intro } from './ui/Intro'
 import { Home } from './ui/Home'
 import { Me } from './ui/Me'
@@ -15,10 +15,10 @@ import { ReadyScreen } from './ui/Ready'
 import { GoalForm } from './ui/Setup'
 import { CompletionScreen, TimerScreen } from './ui/Timer'
 
-type Tab = 'home' | 'goals' | 'workouts' | 'me'
+type Tab = 'home' | 'progress' | 'workouts' | 'me'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'home', label: 'Home' },
-  { id: 'goals', label: 'Goals' },
+  { id: 'progress', label: 'Progress' },
   { id: 'workouts', label: 'Workouts' },
   { id: 'me', label: 'Me' },
 ]
@@ -116,13 +116,13 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <h1>Streak</h1>
-        <button className="chip-level" onClick={() => setTab('goals')} aria-label="Level">
+        <button className="chip-level" onClick={() => setTab('progress')} aria-label="Level">
           Lv {level.level}
         </button>
       </header>
       <main>
         {tab === 'home' && <Home app={app} onStart={() => start(false)} onOpenPlan={() => setTab('workouts')} />}
-        {tab === 'goals' && <Goals app={app} />}
+        {tab === 'progress' && <Progress app={app} />}
         {tab === 'workouts' && <PlanScreen app={app} onTimerOnly={() => start(true)} onStartDay={(id) => start(false, id)} />}
         {tab === 'me' && <Me app={app} onShowIntro={() => setReplayIntro(true)} />}
       </main>

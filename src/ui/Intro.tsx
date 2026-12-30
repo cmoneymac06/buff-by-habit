@@ -20,10 +20,10 @@ const SLIDES = [
   },
   {
     title: 'Watch it grow.',
-    body: 'Hit your weekly number to grow your streak. Miss a workout and you lose a heart.',
+    body: 'Hit your weekly number to build a streak bonus. Miss a week and a shield protects it.',
     art: (
       <div className="intro-grow">
-        <div className="intro-hearts">♥ ♥ ♥</div>
+        <div className="intro-hearts">🛡 🛡 🛡</div>
         <div className="intro-tiers"><span>Week ✓</span><span>Month ✓</span><span>Quarter ✓</span><span>Year ✓</span></div>
       </div>
     ),

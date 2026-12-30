@@ -240,3 +240,11 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .pref-head b { color: var(--accent); font-size: 18px; }
 .pref-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .ladder-row { display: flex; flex-direction: column; gap: 6px; }
+.hero-rank { text-align: center; padding: 10px 4px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rank-title { font-size: 34px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.rank-level { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.bar-track.wide { width: 100%; }
+.streak-line { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-weight: 600; font-size: 14px; }
+.shields { font-size: 14px; letter-spacing: 1px; white-space: nowrap; } .shields .gone { opacity: .25; filter: grayscale(1); } .shields.risk { animation: pulse 1s infinite; }
+.rank-card { text-align: center; } .rank-card .bar-track { margin-top: 8px; }
+.mult { color: var(--accent); }

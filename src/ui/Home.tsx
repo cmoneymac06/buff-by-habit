@@ -1,46 +1,50 @@
-import { useState } from 'react'
-import type { TierId } from '../domain/config'
 import { addDays, WEEKDAY_LETTER } from '../domain/dates'
 import { FOCUS_LABEL } from '../domain/exercises'
 import { homeAlert, neededRestDays } from '../domain/tierView'
 import type { Weekday } from '../domain/types'
 import type { AppState } from '../state/useApp'
 import { Flame } from './Flame'
-import { TierDetail } from './TierDetail'
+import { Shields } from './Shields'
+import { flameLevel } from '../domain/tierView'
+import { levelInfo } from '../domain/xp'
 
 export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): void; onOpenPlan(): void }) {
-  const [detail, setDetail] = useState<TierId | null>(null)
   const { evaluation: ev, today } = app
   const cw = ev.currentWeek
   const goal = ev.goal
   if (!goal || !cw) return <div className="card"><p>Your goal starts {app.goals[0]?.effectiveFrom}.</p></div>
 
-  const broken = cw.lockedMisses > 0
+  const broken = cw.cost === 'drop'
   const todayDone = cw.daysDone.includes(today)
-  const activeTiers = ev.tiers.filter((t) => t.active && !t.atRisk).length
+  const level = levelInfo(ev.xp)
   const spare = cw.remainingDays - cw.stillNeeded
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(cw.weekStart, i))
   const alert = homeAlert(ev)
   const needed = neededRestDays(cw, goal.plannedWeekdays, today)
 
   let status: string
-  if (broken) status = 'Streak broken this week.'
+  if (broken) status = 'Streak restarts this week.'
+  else if (cw.cost === 'shield') status = 'This week uses a shield.'
   else if (cw.stillNeeded === 0) status = 'Week complete.'
   else status = `${cw.stillNeeded} more this week`
 
   return (
     <div className="stack home">
-      <section className={broken ? 'hero-streak broken' : 'hero-streak'}>
-        <Flame level={activeTiers} out={broken || ev.streakDays === 0} />
-        <div className="streak-num">{ev.streakDays}</div>
-        <div className="streak-label">day streak</div>
+      <section className={broken ? 'hero-rank broken' : 'hero-rank'}>
+        <div className="rank-title">{level.title}</div>
+        <div className="rank-level">Level {level.level}</div>
+        <div className="bar-track wide"><div className="bar-fill" style={{ width: `${Math.round(level.progress * 100)}%` }} /></div>
+        <small className="muted">{(level.xpForNext - level.xpIntoLevel).toLocaleString()} XP to level {level.level + 1}</small>
+        <div className="streak-line">
+          <Flame level={flameLevel(ev)} out={broken || ev.streakDays === 0} size={22} />
+          <span>{ev.streakDays} day streak · x{ev.xpMultiplier.toFixed(1)} XP</span>
+          <Shields left={ev.shields} total={ev.maxShields} risk={cw.cost !== 'none'} />
+        </div>
         <p className={broken ? 'status bad' : spare === 0 && cw.stillNeeded > 0 ? 'status warn' : 'status'}>{status}</p>
       </section>
 
       {alert && (
-        <button className={`alert ${alert.kind}`} onClick={() => setDetail(alert.tier)}>
-          <span>{alert.text}</span><b aria-hidden>›</b>
-        </button>
+        <div className={`alert ${alert.kind}`}><span>{alert.text}</span></div>
       )}
 
       <section className="card">
@@ -73,7 +77,6 @@ export function Home({ app, onStart, onOpenPlan }: { app: AppState; onStart(): v
       ) : (
         <button className="btn" onClick={onOpenPlan}>Set up your workout plan</button>
       )}
-      {detail && <TierDetail app={app} id={detail} onClose={() => setDetail(null)} />}
     </div>
   )
 }

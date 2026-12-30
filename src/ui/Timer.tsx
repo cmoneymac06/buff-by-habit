@@ -9,6 +9,7 @@ import type { AppState } from '../state/useApp'
 import { AdjustPanel } from './Adjust'
 import { celebrate, useDoneAlert, useWakeLock } from './feedback'
 import { Flame } from './Flame'
+import { flameLevel } from '../domain/tierView'
 import { target } from './PlanScreen'
 
 /** Target text for a guided item. In a circuit each item is a single set. */
@@ -214,7 +215,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
   return (
     <div className="overlay">
       <div className="timer-body top">
-        <Flame level={ev.tiers.filter((t) => t.active && !t.atRisk).length} size={96} />
+        <Flame level={flameLevel(ev)} size={96} />
         <div className="streak-num">{shown}</div>
         <div className="streak-label">day streak{from !== to ? ' · +1' : ''}</div>
         <p className="xp-pop">+{earned} XP</p>
@@ -223,7 +224,7 @@ export function CompletionScreen({ app, onClose }: { app: AppState; onClose(): v
         </p>
         {detail?.tooLight && !sg && <p className="muted">That plan was light, so bonus rounds filled the rest.</p>}
         {detail?.planDayId && !detail.easy && <AdjustPanel app={app} dayId={detail.planDayId} />}
-        {firstWorkout && <p className="hint">Hit {weekly} {weekly === 1 ? 'workout' : 'workouts'} a week to keep your hearts. Rest days are free.</p>}
+        {firstWorkout && <p className="hint">Hit {weekly} {weekly === 1 ? 'workout' : 'workouts'} a week to keep your streak growing. Rest days are free.</p>}
         <button className="btn primary big" onClick={() => { app.clearLastResult(); onClose() }}>Continue</button>
       </div>
     </div>

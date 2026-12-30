@@ -53,7 +53,8 @@ describe('current week', () => {
     // Friday, zero sessions: Fri+Sat+Sun = 3 days left but 5 needed.
     const e = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 4) })
     expect(e.currentWeek!.lockedMisses).toBe(2)
-    expect(tier(e, 'week').atRisk).toBe(true)
+    expect(e.currentWeek!.cost).toBe('shield') // a shield covers it
+    expect(e.shields).toBe(2)
     expect(e.streakDays).toBe(0)
   })
 
@@ -76,7 +77,7 @@ describe('current week', () => {
   })
 })
 
-describe('week tier', () => {
+describe('streak weeks', () => {
   it('survives clean weeks and counts a streak', () => {
     const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5]), today: addDays(MON, 21) })
     expect(tier(e, 'week').streakWeeks).toBe(3)
@@ -84,11 +85,11 @@ describe('week tier', () => {
     expect(e.streakDays).toBe(15)
   })
 
-  it('a single missed workout resets the week streak', () => {
+  it('a missed week with a shield holds the streak, the multiplier and the days', () => {
     const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 4, 5]), today: addDays(MON, 21) })
-    // Reset after week 2 (the failing week is lost), week 3 clean => 1.
-    expect(tier(e, 'week').streakWeeks).toBe(1)
-    expect(e.streakDays).toBe(5)
+    expect(e.streakWeeks).toBe(2) // the missed week is held, not counted
+    expect(e.xpMultiplier).toBe(1.2)
+    expect(e.streakDays).toBe(14)
     expect(tier(e, 'week').completions).toBe(2)
   })
 
@@ -100,50 +101,58 @@ describe('week tier', () => {
   })
 })
 
-describe('forgiveness tiers', () => {
-  it('month survives 2 misses but resets on the 3rd within the window', () => {
-    // 4-week window; one miss each in weeks 1 and 2 keeps the month alive.
-    let e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [4, 4, 5]), today: addDays(MON, 21) })
-    expect(tier(e, 'month').streakWeeks).toBe(3)
-    expect(tier(e, 'month').windowMisses).toBe(2)
-    expect(tier(e, 'week').streakWeeks).toBe(1)
-
-    // A third miss kills the month.
-    e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [4, 4, 4]), today: addDays(MON, 21) })
-    expect(tier(e, 'month').streakWeeks).toBe(0)
+describe('shields', () => {
+  it('start full, are used by a missed week, and are earned back by a clean one', () => {
+    const miss = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [4]), today: addDays(MON, 7) })
+    expect(miss.shields).toBe(2)
+    const back = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [4, 5]), today: addDays(MON, 14) })
+    expect(back.shields).toBe(3)
   })
 
-  it('completing the month window is permanent and refreshes the window', () => {
-    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [4, 5, 5, 5, 5]), today: addDays(MON, 35) })
-    const m = tier(e, 'month')
-    expect(m.completions).toBe(1)
-    expect(m.streakWeeks).toBe(5)
-    expect(m.windowWeeks).toBe(1)
-    expect(m.windowMisses).toBe(0)
-    expect(m.active).toBe(true)
+  it('never go above the maximum', () => {
+    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 5]), today: addDays(MON, 35) })
+    expect(e.shields).toBe(3)
   })
 
-  it('a reset never removes earlier completions', () => {
-    const per = [5, 5, 5, 5, 0, 0, 0] // month completed, then a collapse
-    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, per), today: addDays(MON, 49) })
+  it('with none left, a missed week restarts the streak and steps the multiplier down two', () => {
+    // 5 clean weeks (x1.5), then four empty weeks: three shields, then a drop.
+    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 5, 0, 0, 0, 0]), today: addDays(MON, 63) })
+    expect(e.shields).toBe(0)
+    expect(e.xpMultiplier).toBe(1.3)
+    expect(e.streakWeeks).toBe(0)
+    expect(e.streakDays).toBe(0)
+  })
+
+  it('never takes the multiplier below x1.0', () => {
+    const e = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 70) })
+    expect(e.xpMultiplier).toBe(1)
+  })
+
+  it('tells the current week what it will cost', () => {
+    const e = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 4) }) // two misses locked
+    expect(e.currentWeek!.cost).toBe('shield')
+    const none = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [0, 0, 0, 0]), today: addDays(MON, 4 * 7 + 4) })
+    expect(none.currentWeek!.cost).toBe('drop')
+    expect(none.streakDays).toBe(0)
+  })
+})
+
+describe('achievements', () => {
+  it('earns a Month every four clean weeks, and it is permanent', () => {
+    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 0, 0, 0, 0, 0]), today: addDays(MON, 63) })
     expect(tier(e, 'month').completions).toBe(1)
-    expect(tier(e, 'week').streakWeeks).toBe(0)
     expect(tier(e, 'week').longestStreakWeeks).toBe(4)
   })
 
-  it('a long clean run completes the quarter', () => {
+  it('a long clean run earns the quarter', () => {
     const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, Array(13).fill(5)), today: addDays(MON, 13 * 7) })
     expect(tier(e, 'quarter').completions).toBe(1)
     expect(tier(e, 'month').completions).toBe(3)
   })
 
-  it('missing a full week costs the week but not the year', () => {
-    const per = Array(10).fill(5)
-    per[4] = 0 // 5 misses in one week
-    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, per), today: addDays(MON, 70) })
-    expect(tier(e, 'week').streakWeeks).toBe(5)
-    expect(tier(e, 'month').streakWeeks).toBeLessThan(10)
-    expect(tier(e, 'year').streakWeeks).toBe(10)
+  it('shows progress toward the next one', () => {
+    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5]), today: addDays(MON, 14) })
+    expect(tier(e, 'month').progress).toBe(0.5)
   })
 })
 
@@ -197,25 +206,25 @@ describe('goal versions', () => {
 })
 
 describe('xp and multiplier', () => {
-  it('gives base xp with no active tiers', () => {
+  it('gives base xp at the start', () => {
     const e = evaluate({ goals: [goal(MON)], sessions: [session(MON)], today: MON })
     expect(e.xp).toBe(100)
     expect(e.xpMultiplier).toBe(1)
   })
 
-  it('compounds with active tiers', () => {
+  it('grows a step for each clean week, up to the cap', () => {
     const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 5]), today: addDays(MON, 35) })
-    // After a full month streak: 1 + 0.2 (week) + 0.3 (month) = 1.5
+    // Five clean weeks: x1.5, the cap.
     expect(e.xpMultiplier).toBe(1.5)
     const last = e.currentWeek!
     expect(last.daysDone).toHaveLength(0)
   })
 
-  it('resets the multiplier but never loses xp on a miss', () => {
+  it('never loses xp on a miss, even when the multiplier drops', () => {
     const clean = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5]), today: addDays(MON, 14) })
-    const broken = evaluate({ goals: [goal(MON)], sessions: [...weeksFrom(MON, [5, 5]), ...week(addDays(MON, 14), 2)], today: addDays(MON, 28) })
+    const broken = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5]), today: addDays(MON, 14 + 5 * 7) })
     expect(broken.xp).toBeGreaterThanOrEqual(clean.xp)
-    expect(broken.xpMultiplier).toBe(1)
+    expect(broken.xpMultiplier).toBeLessThan(clean.xpMultiplier)
   })
 
   it('pays a bonus for days beyond the quota', () => {
@@ -258,12 +267,12 @@ describe('milestones', () => {
     expect(e.xp).toBe(500 + 100)
   })
 
-  it('keeps completed milestones after a reset and keeps counting', () => {
-    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 0, 5, 5, 5, 5]), today: addDays(MON, 63) })
-    // Month 1 is kept; the collapse resets the streak; four clean weeks earn month 2.
+  it('keeps completed milestones after a restart and keeps counting', () => {
+    const e = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 0, 0, 0, 0, 5, 5, 5, 5]), today: addDays(MON, 84) })
+    // Month 1 is kept; four empty weeks use up the shields and restart the streak; four clean weeks earn month 2.
     const months = e.milestones.filter((m) => m.tier === 'month')
     expect(months.map((m) => m.id)).toEqual(['month:1', 'month:2'])
-    expect(months[1].weekStart).toBe(addDays(MON, 56))
+    expect(months[1].weekStart).toBe(addDays(MON, 77))
     expect(tier(e, 'month').completions).toBe(2)
   })
 
@@ -273,50 +282,7 @@ describe('milestones', () => {
   })
 })
 
-import { homeAlert, livesLeft, neededRestDays, projectedFinish, tierBlocks } from './tierView'
-
-describe('tier view', () => {
-  const ev2 = () => evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 4]), today: addDays(MON, 14) }) // week 3 just started
-
-  it('shows finished weeks, this week, then future weeks', () => {
-    const blocks = tierBlocks(ev2(), 'month')
-    expect(blocks.map((b) => b.state)).toEqual(['clean', 'missed', 'current', 'future'])
-    expect(blocks[1].misses).toBe(1)
-  })
-
-  it('counts this week once its quota is met', () => {
-    const ev = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5]), today: addDays(MON, 11) })
-    expect(tierBlocks(ev, 'month').map((b) => b.state)).toEqual(['clean', 'clean', 'future', 'future'])
-  })
-
-  it('starts a fresh window after a completion', () => {
-    const ev = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5, 5, 5]), today: addDays(MON, 35) })
-    // The 4-week month completed; the 5th clean week opens a new window.
-    expect(tierBlocks(ev, 'month').map((b) => b.state)).toEqual(['clean', 'current', 'future', 'future'])
-  })
-
-  it('shows recent weeks for the week tier', () => {
-    const blocks = tierBlocks(ev2(), 'week')
-    expect(blocks.map((b) => b.state)).toEqual(['clean', 'missed', 'current'])
-  })
-
-  it('reports lives', () => {
-    expect(livesLeft(ev2(), 'month')).toEqual({ left: 2, total: 3 })
-    expect(livesLeft(ev2(), 'year')).toEqual({ left: 11, total: 12 })
-  })
-
-  it('projects the finish date assuming every remaining week is clean', () => {
-    // Month window: weeks 1-2 done, week 3 (in progress) and week 4 left. Ends Sunday of week 4.
-    expect(projectedFinish(ev2(), 'month')).toBe(addDays(MON, 27))
-    const met = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5]), today: addDays(MON, 18) })
-    expect(projectedFinish(met, 'month')).toBe(addDays(MON, 27))
-  })
-
-  it('has no projection for a tier that is at risk', () => {
-    const ev = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 4) })
-    expect(projectedFinish(ev, 'week')).toBeNull()
-  })
-})
+import { homeAlert, neededRestDays } from './tierView'
 
 describe('home alert', () => {
   it('is quiet when nothing needs attention', () => {
@@ -324,40 +290,30 @@ describe('home alert', () => {
     expect(homeAlert(ev)).toBeNull()
   })
 
-  it('warns about lives lost when the week is already short', () => {
+  it('says a shield will be used when the week is already short', () => {
     const ev = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 4) })
     const a = homeAlert(ev)!
-    expect(a.kind).toBe('danger')
-    expect(a.text).toContain('2 lives')
+    expect(a.kind).toBe('warn')
+    expect(a.text).toContain('uses a shield')
+    expect(a.text).toContain('2 left')
   })
 
-  it('shows the count behind a lost life, and rest days cost nothing', () => {
+  it('shows the count behind it, and rest days cost nothing', () => {
     // 5-day goal, Sunday, 3 done earlier in the week and nothing today: 2 short with 1 day left.
     const ev = evaluate({ goals: [goal(MON)], sessions: week(MON, 3), today: addDays(MON, 6) })
-    const a = homeAlert(ev)!
-    expect(a.text).toBe('3 of 5 workouts, 1 day left. This week costs 1 life.')
-    // Same week with the 5th planned day done: nothing to warn about, whatever the rest days did.
+    expect(homeAlert(ev)!.text).toBe('3 of 5 workouts, 1 day left. This week uses a shield. 2 left after.')
     const ok = evaluate({ goals: [goal(MON)], sessions: week(MON, 5), today: addDays(MON, 6) })
     expect(homeAlert(ok)).toBeNull()
   })
 
-  it('names the goals that will restart', () => {
-    const ev = evaluate({ goals: [goal(MON)], sessions: [], today: addDays(MON, 5) }) // Saturday, nothing done: 3 misses locked
+  it('warns that the multiplier will drop when no shield is left', () => {
+    const ev = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [0, 0, 0, 0]), today: addDays(MON, 4 * 7 + 5) })
     const a = homeAlert(ev)!
     expect(a.kind).toBe('danger')
-    expect(a.tier).toBe('month')
-    expect(a.text).toContain('Month')
-    expect(a.text).toContain('restart')
+    expect(a.text).toContain('multiplier drops')
   })
 
-  it('flags a last life', () => {
-    const ev = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [4, 4, 5]), today: addDays(MON, 21) })
-    const a = homeAlert(ev)!
-    expect(a.kind).toBe('warn')
-    expect(a.text).toContain('Month')
-  })
-
-  it('teases a checkmark that finishing this week would earn', () => {
+  it('teases an achievement that finishing this week would earn', () => {
     const ev = evaluate({ goals: [goal(MON)], sessions: weeksFrom(MON, [5, 5, 5]), today: addDays(MON, 21) })
     const a = homeAlert(ev)!
     expect(a.kind).toBe('good')

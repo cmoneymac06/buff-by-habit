@@ -1,6 +1,6 @@
 # Rank, streak and partners: agreed design (not built yet)
 
-Status: design only. Only the level titles are in the app so far (`src/domain/xp.ts`).
+Status: the solo part is built (rank, streak multiplier, shields, achievements, Home and Progress screens). Partners are not built.
 
 ## Rank
 - Rank is total XP. It never goes down. Levels have no cap.
