@@ -28,12 +28,16 @@ export function ExercisePicker({ title, sources, prefs, taken, onPick, onCreate,
 }) {
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState<Focus | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const suggested = useMemo(() => suggestAdditions(sources, prefs, taken), [sources, prefs, taken])
   const q = query.trim().toLowerCase()
   const browsing = q.length > 0 || group !== null
-  const list = allExercises()
+  const tough = (x: Exercise) => x.stress.some((s) => prefs.limitations.includes(s))
+  const matching = allExercises()
     .filter((x) => !taken.includes(x.id) && (!group || x.focus === group) && (!q || x.name.toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name))
+  const hidden = matching.filter(tough).length
+  const list = showAll ? matching : matching.filter((x) => !tough(x))
   const missing = (x: Exercise) => x.equipment.filter((e) => !prefs.equipment.includes(e)).map(equipmentLabel)
 
   const row = (x: Exercise) => {
@@ -67,6 +71,11 @@ export function ExercisePicker({ title, sources, prefs, taken, onPick, onCreate,
         ))}
       </div>
       {list.length === 0 ? <p className="hint">Nothing matches. You can create it below.</p> : list.map(row)}
+      {hidden > 0 && (
+        <button className="btn ghost" onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Hide the ones you go easy on' : `Show ${hidden} hidden (tough on ${prefs.limitations.map((l) => LIMITATION_LABEL[l].toLowerCase()).join(', ')})`}
+        </button>
+      )}
       <button className="btn" onClick={onCreate}>+ Create your own</button>
     </div>
   )

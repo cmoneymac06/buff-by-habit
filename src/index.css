@@ -239,3 +239,4 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .pref-section.open .pref-head b { margin-left: auto; }
 .pref-head b { color: var(--accent); font-size: 18px; }
 .pref-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ladder-row { display: flex; flex-direction: column; gap: 6px; }

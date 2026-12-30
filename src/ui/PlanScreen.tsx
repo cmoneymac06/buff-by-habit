@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { equipmentLabel, exerciseById, FOCUS_LABEL, isWeighted, type Exercise } from '../domain/exercises'
+import { equipmentLabel, exerciseById, FOCUS_LABEL, isWeighted, ladderOf, type Exercise } from '../domain/exercises'
 import { estimateDaySeconds, LEVEL_INDEX } from '../domain/generator'
 import type { DayFocus, PlanDay, PlannedExercise, WorkoutStyle } from '../domain/types'
 import type { AppState } from '../state/useApp'
@@ -105,6 +105,7 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
       <p className="hint" style={{ margin: 0 }}>{style === 'circuit' ? 'One set of each exercise per round, then repeat.' : 'All sets of one exercise, then the next.'}</p>
       {items.map((p, i) => {
         const ex = exerciseById(p.exerciseId)
+        const ladder = ladderOf(p.exerciseId)
         if (open !== i) {
           return (
             <button className="ed-line" key={`${p.exerciseId}-${i}`} aria-label={`Edit ${ex?.name ?? 'exercise'}`} onClick={() => setOpen(i)}>
@@ -120,6 +121,15 @@ function DayEditor({ day, app, onSave, onCancel, onMove, onRemove }: {
               <button className="chip" disabled={items.length <= 1} onClick={() => { setItems(items.filter((_, idx) => idx !== i)); setOpen(null) }}>✕ Remove</button>
             </div>
             <button className="btn" onClick={() => setPicking({ index: i })}>Change exercise</button>
+            {ladder && (
+              <div className="ladder-row">
+                <small className="muted">Step {ladder.index + 1} of {ladder.steps.length}: {ladder.steps.map((id) => exerciseById(id)?.name).join(' › ')}</small>
+                <div className="ed-steps">
+                  <button className="btn" disabled={ladder.index === 0} onClick={() => swap(i, ladder.steps[ladder.index - 1])}>‹ Easier</button>
+                  <button className="btn" disabled={ladder.index === ladder.steps.length - 1} onClick={() => swap(i, ladder.steps[ladder.index + 1])}>Harder ›</button>
+                </div>
+              </div>
+            )}
             <div className="ed-steps">
               <div className="mini-step">
                 <button aria-label="Fewer sets" onClick={() => patch(i, { sets: Math.max(1, p.sets - 1) })}>−</button>
