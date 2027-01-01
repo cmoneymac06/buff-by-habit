@@ -142,39 +142,42 @@ export function TimerScreen({ app, onClose }: { app: AppState; onClose(): void }
 
   return (
     <div className="overlay">
-      <div className={guided ? 'timer-body top' : 'timer-body'}>
-        <p className="muted">{paused ? 'Paused' : guided ? '' : 'Keep going'}</p>
-        <div className={guided ? 'timer-ring small' : 'timer-ring'}>
-          <svg viewBox="0 0 260 260" aria-hidden>
-            <circle cx="130" cy="130" r={r} className="track" />
-            <circle cx="130" cy="130" r={r} className="bar" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 130 130)" />
-          </svg>
-          <div className="timer-clock" role="timer" aria-live="off">{formatClock(left)}</div>
-        </div>
-        {!guided && <p className="hint">{formatClock(elapsedSeconds(timer, now))} done · {Math.round(frac * 100)}%</p>}
-
-        {guided && <GuidedPanel app={app} timeFraction={frac} paused={paused} />}
-
-        <div className="row">
-          {paused ? (
-            <button className="btn primary" onClick={() => void app.resumeTimer()}>Resume</button>
-          ) : (
-            <button className="btn" onClick={() => void app.pauseTimer()} disabled={pauseLeft <= 0}>
-              Pause {pauseLeft < MAX_PAUSE_MS / 1000 ? `(${formatClock(pauseLeft)} left)` : ''}
-            </button>
-          )}
-          <button className="btn ghost" onClick={() => setConfirmEnd(true)}>End</button>
-        </div>
-
-        {confirmEnd && (
-          <div className="card confirm">
-            <p>Ending early won't count toward your streak. Partial sessions over a minute are saved to history.</p>
-            <div className="row">
-              <button className="btn" onClick={() => setConfirmEnd(false)}>Keep going</button>
-              <button className="btn danger" onClick={() => void app.finishTimer(false).then(() => onClose())}>End workout</button>
-            </div>
+      <div className={guided ? 'timer-layout guided-layout' : 'timer-layout'}>
+        <div className="timer-top">
+          <p className="muted timer-status">{paused ? 'Paused' : guided ? '' : 'Keep going'}</p>
+          <div className="timer-ring">
+            <svg viewBox="0 0 260 260" aria-hidden>
+              <circle cx="130" cy="130" r={r} className="track" />
+              <circle cx="130" cy="130" r={r} className="bar" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 130 130)" />
+            </svg>
+            <div className="timer-clock" role="timer" aria-live="off">{formatClock(left)}</div>
           </div>
-        )}
+          {!guided && <p className="hint">{formatClock(elapsedSeconds(timer, now))} done · {Math.round(frac * 100)}%</p>}
+
+          <div className="row">
+            {paused ? (
+              <button className="btn primary" onClick={() => void app.resumeTimer()}>Resume</button>
+            ) : (
+              <button className="btn" onClick={() => void app.pauseTimer()} disabled={pauseLeft <= 0}>
+                Pause {pauseLeft < MAX_PAUSE_MS / 1000 ? `(${formatClock(pauseLeft)} left)` : ''}
+              </button>
+            )}
+            <button className="btn ghost" onClick={() => setConfirmEnd(true)}>End</button>
+          </div>
+        </div>
+
+        <div className="timer-rest">
+          {confirmEnd && (
+            <div className="card confirm">
+              <p>Ending early won't count toward your streak. Partial sessions over a minute are saved to history.</p>
+              <div className="row">
+                <button className="btn" onClick={() => setConfirmEnd(false)}>Keep going</button>
+                <button className="btn danger" onClick={() => void app.finishTimer(false).then(() => onClose())}>End workout</button>
+              </div>
+            </div>
+          )}
+          {guided && <GuidedPanel app={app} timeFraction={frac} paused={paused} />}
+        </div>
       </div>
     </div>
   )

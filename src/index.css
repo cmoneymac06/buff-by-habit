@@ -50,15 +50,14 @@ nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: 480px; margin: 0
 nav button { flex: 1; padding: 16px 0; background: none; border: 0; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; } nav button.on { color: var(--accent); }
 .overlay { position: fixed; inset: 0; background: var(--bg); z-index: 10; display: flex; justify-content: center; }
 .timer-body { width: 100%; max-width: 480px; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.timer-ring { position: relative; width: 300px; height: 300px; margin: 12px 0; }
+.timer-ring { position: relative; flex: none; width: var(--ring); height: var(--ring); margin: 8px 0; }
 .timer-ring svg { position: absolute; inset: 0; } .timer-ring .track { fill: none; stroke: #ffffff12; stroke-width: 12; }
 .timer-ring .bar { fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
-.timer-clock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.timer-clock { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--ring) * .21); font-weight: 800; font-variant-numeric: tabular-nums; }
 .confirm { margin-top: 20px; } .big-check { font-size: 96px; color: var(--ok); }
 
 /* Guided workouts */
 .timer-body.top { justify-content: flex-start; overflow-y: auto; padding-top: 16px; }
-.timer-ring.small { width: 170px; height: 170px; margin: 4px 0; } .timer-ring.small svg { width: 170px; height: 170px; } .timer-ring.small .timer-clock { font-size: 40px; }
 .timer-ring svg { width: 100%; height: 100%; }
 .guided { width: 100%; text-align: left; margin-top: 6px; }
 .g-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
@@ -248,3 +247,17 @@ select { background: #ffffff0d; color: var(--text); border: 1px solid var(--line
 .rank-card { text-align: center; } .rank-card .bar-track { margin-top: 8px; }
 .mult { color: var(--accent); }
 .shields { display: inline-flex; gap: 4px; align-items: center; } .shield { fill: #4cd0ff; } .shield.gone { opacity: .22; } .shields.risk { animation: pulse 1s infinite; }
+
+/* Workout timer: the ring and its buttons are fixed at the top and never resize with the content. The rest scrolls. */
+.timer-layout { --ring: clamp(120px, min(38vh, 78vw), 300px); width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; padding: 12px 20px 0; }
+.guided-layout { --ring: clamp(110px, min(30vh, 60vw), 220px); }
+.timer-top { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.timer-status { margin: 0; min-height: 1.2em; }
+.timer-rest { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 24px; text-align: center; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .timer-layout { --ring: clamp(100px, 62vh, 260px); max-width: 900px; flex-direction: row; align-items: center; gap: 24px; padding: 12px 24px; }
+  .guided-layout { --ring: clamp(100px, 62vh, 260px); align-items: stretch; }
+  .guided-layout .timer-top { justify-content: center; }
+  .timer-top { width: 42%; justify-content: center; }
+  .timer-rest { height: 100%; padding: 8px 0; }
+}
